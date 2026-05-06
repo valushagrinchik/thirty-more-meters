@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:thirty_more_meters/services/auth_service.dart';
+import 'package:thirty_more_meters/pages/map_page.dart';
 
 class HomePage extends StatelessWidget {
   HomePage({super.key});
@@ -41,6 +42,22 @@ class HomePage extends StatelessWidget {
               style: Theme.of(context).textTheme.headlineSmall,
             ),
             const SizedBox(height: 24),
+            ElevatedButton.icon(
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (context) => const MapPage()),
+                );
+              },
+              icon: const Icon(Icons.map),
+              label: const Text('Open Map'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.green,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+              ),
+            ),
+            const SizedBox(height: 16),
             ElevatedButton.icon(
               onPressed: () => _handleSignOut(context),
               icon: const Icon(Icons.logout),
