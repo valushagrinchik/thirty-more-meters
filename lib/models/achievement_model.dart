@@ -39,8 +39,8 @@ class AchievementModel {
     ),
     'journey_end': AchievementModel(
       id: 'journey_end',
-      title: 'Journey End',
-      subtitle: 'Stopped tracking',
+      title: 'Journey Saved',
+      subtitle: 'Saved journey',
       icon: Icons.flag,
       color: Colors.purple,
     ),

@@ -8,7 +8,7 @@ import 'package:thirty_more_meters/services/auth_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  
+
   try {
     if (kIsWeb) {
       await Firebase.initializeApp(

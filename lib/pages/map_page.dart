@@ -8,6 +8,7 @@ import 'package:thirty_more_meters/services/auth_service.dart';
 import 'package:thirty_more_meters/services/achievement_service.dart';
 import 'package:thirty_more_meters/services/location_service.dart';
 import 'package:thirty_more_meters/services/routing_service.dart';
+import 'package:thirty_more_meters/services/save_service.dart';
 import 'package:thirty_more_meters/widgets/map_widget.dart';
 import 'package:thirty_more_meters/widgets/bottom_panel_widget.dart';
 
@@ -32,7 +33,7 @@ class _MapPageState extends State<MapPage> {
   DateTime? _trackingStartTime;
   Duration _trackingDuration = Duration.zero;
   Timer? _durationTimer;
-  List<Marker> _customMarkers = [];
+  List<MarkerData> _customMarkerData = [];
   bool _hasPromptedForCurrentStationary = false;
   
   final LocationService _locationService = LocationService();
@@ -93,7 +94,7 @@ class _MapPageState extends State<MapPage> {
     await _getCurrentLocationAndCenter();
   }
 
-  Future<void> _startTracking() async {
+  Future<void> _startTracking({bool continueRoute = false}) async {
     if (!_hasPermission) {
       await _checkPermission();
       if (!_hasPermission) return;
@@ -114,14 +115,21 @@ class _MapPageState extends State<MapPage> {
 
     setState(() {
       _isTracking = true;
-      _pathPoints.clear();
-      _trackingStartTime = DateTime.now();
-      _trackingDuration = Duration.zero;
+      if (!continueRoute) {
+        _pathPoints.clear();
+        _previousPaths.clear();
+        _trackingStartTime = DateTime.now();
+        _trackingDuration = Duration.zero;
+      } else {
+        _trackingStartTime = DateTime.now().subtract(_trackingDuration);
+      }
     });
 
     // Add achievement for starting tracking
-    _achievementService.achievements.add('first_steps');
-    setState(() {});
+    if (!continueRoute) {
+      _achievementService.achievements.add('first_steps');
+      setState(() {});
+    }
 
     // Start duration timer
     _durationTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
@@ -200,16 +208,6 @@ class _MapPageState extends State<MapPage> {
     _durationTimer?.cancel();
     await _locationSubscription?.cancel();
     
-    // Save current path to previous paths
-    if (_pathPoints.isNotEmpty) {
-      setState(() {
-        _previousPaths.add(List.from(_pathPoints));
-      });
-    }
-    
-    // Add achievement for stopping tracking
-    _achievementService.achievements.add('journey_end');
-    
     setState(() {
       _isTracking = false;
       _lastSignificantLocation = null;
@@ -220,28 +218,76 @@ class _MapPageState extends State<MapPage> {
     });
   }
 
+  Future<void> _toggleTracking() async {
+    if (_isTracking) {
+      await _stopTracking();
+    } else if (_pathPoints.isNotEmpty) {
+      await _startTracking(continueRoute: true);
+    } else {
+      await _startTracking();
+    }
+  }
+
   void _addMarker(LatLng position, String label) {
     setState(() {
-      _customMarkers.add(
-        Marker(
-          point: position,
-          width: 40,
-          height: 40,
-          child: GestureDetector(
-            onTap: () {
-              // Show marker info when tapped
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(label),
-                  duration: const Duration(seconds: 2),
-                ),
-              );
-            },
-            child: const Icon(Icons.location_on, color: Colors.orange, size: 32),
-          ),
+      _customMarkerData.add(MarkerData(point: position, label: label));
+    });
+  }
+
+  List<Marker> _buildMarkers() {
+    return _customMarkerData.map((data) {
+      final label = data.label;
+      return Marker(
+        point: data.point,
+        width: 40,
+        height: 40,
+        child: GestureDetector(
+          onTap: () {
+            // Show marker info when tapped
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(label),
+                duration: const Duration(seconds: 2),
+              ),
+            );
+          },
+          child: const Icon(Icons.location_on, color: Colors.orange, size: 32),
         ),
       );
-    });
+    }).toList();
+  }
+
+  Future<void> _saveJourney() async {
+    if (_pathPoints.isEmpty) return;
+
+    try {
+      final saved = await SaveService.saveJourney(
+        pathPoints: _pathPoints,
+        duration: _trackingDuration,
+        markers: _customMarkerData,
+      );
+      if (saved) {
+        _achievementService.achievements.add('journey_end');
+      }
+      if (mounted) {
+        setState(() {});
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(saved ? 'Journey saved' : 'Failed to save journey'),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error saving journey: $e'),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
+    }
   }
 
   void _showMarkerDialog(BuildContext context) {
@@ -347,7 +393,7 @@ class _MapPageState extends State<MapPage> {
                     mapController: mapController,
                     currentLocation: _currentLocation,
                     pathPoints: _pathPoints,
-                    customMarkers: _customMarkers,
+                    customMarkers: _buildMarkers(),
                     onCenterLocation: _centerOnCurrentLocation,
                     achievementService: _achievementService,
                   ),
@@ -360,7 +406,9 @@ class _MapPageState extends State<MapPage> {
                   child: BottomPanelWidget(
                     isTracking: _isTracking,
                     trackingDuration: _trackingDuration,
-                    onStartStopTracking: _isTracking ? _stopTracking : _startTracking,
+                    onStartStopTracking: _toggleTracking,
+                    onSave: _saveJourney,
+                    canSave: _pathPoints.isNotEmpty,
                     userName: _authService.currentUser?.displayName ?? _authService.currentUser?.email ?? 'User',
                     achievements: _achievementService.achievements,
                   ),

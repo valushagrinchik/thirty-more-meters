@@ -9,12 +9,12 @@ class _BottomPanelConstants {
   static const double padding = 10.0;
   static const double trackingStatusPadding = 8.0;
   static const double buttonSize = 40.0;
-  static const double buttonSpacing = 8.0;
-  static const double rowSpacing = 12.0;
-  static const double achievementCardWidth = 100.0;
-  static const double achievementCardHeight = 80.0;
-  static const double achievementCardPadding = 8.0;
-  static const double achievementIconSize = 32.0;
+  static const double buttonSpacing = 10.0;
+  static const double rowSpacing = 10.0;
+  static const double achievementCardWidth = 80.0;
+  static const double achievementCardHeight = 74.0;
+  static const double achievementCardPadding = 4.0;
+  static const double achievementIconSize = 24.0;
   
   static const Color backgroundColor = Colors.white;
   static const Color trackingColor = Colors.red;
@@ -29,6 +29,8 @@ class BottomPanelWidget extends StatelessWidget {
   final bool isTracking;
   final Duration trackingDuration;
   final VoidCallback onStartStopTracking;
+  final VoidCallback? onSave;
+  final bool canSave;
   final String userName;
   final Set<String> achievements;
 
@@ -37,6 +39,8 @@ class BottomPanelWidget extends StatelessWidget {
     required this.isTracking,
     required this.trackingDuration,
     required this.onStartStopTracking,
+    this.onSave,
+    this.canSave = false,
     required this.userName,
     required this.achievements,
   });
@@ -68,26 +72,13 @@ class BottomPanelWidget extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
+                mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  Expanded(
-                    child: Text(
-                      'Welcome, $userName!',
-                      style: Theme.of(context).textTheme.bodySmall,
-                      textAlign: TextAlign.left,
-                    ),
+                  _TrackingStatusWidget(
+                    icon: isTracking ? Icons.location_searching : Icons.check_circle,
+                    duration: _formatDuration(trackingDuration),
+                    color: isTracking ? _BottomPanelConstants.trackingColor : _BottomPanelConstants.stoppedColor,
                   ),
-                  if (isTracking)
-                    _TrackingStatusWidget(
-                      icon: Icons.location_searching,
-                      duration: _formatDuration(trackingDuration),
-                      color: _BottomPanelConstants.trackingColor,
-                    ),
-                  if (!isTracking && trackingDuration.inSeconds > 0)
-                    _TrackingStatusWidget(
-                      icon: Icons.check_circle,
-                      duration: _formatDuration(trackingDuration),
-                      color: _BottomPanelConstants.stoppedColor,
-                    ),
                   const SizedBox(width: _BottomPanelConstants.buttonSpacing),
                   SizedBox(
                     width: _BottomPanelConstants.buttonSize,
@@ -108,7 +99,40 @@ class BottomPanelWidget extends StatelessWidget {
                       ),
                     ),
                   ),
+                  if (onSave != null) ...[
+                    const SizedBox(width: _BottomPanelConstants.buttonSpacing),
+                    SizedBox(
+                      width: _BottomPanelConstants.buttonSize,
+                      height: _BottomPanelConstants.buttonSize,
+                      child: ElevatedButton(
+                        onPressed: (!isTracking && canSave) ? onSave : null,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.blue,
+                          foregroundColor: Colors.white,
+                          disabledBackgroundColor: Colors.grey.shade300,
+                          padding: EdgeInsets.zero,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                        child: const Icon(
+                          Icons.save,
+                          size: 20,
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
+              ),
+              const SizedBox(height: _BottomPanelConstants.buttonSpacing),
+              Center(
+                child: Text(
+                  'Welcome, $userName!',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
               ),
               const SizedBox(height: _BottomPanelConstants.rowSpacing),
               _buildAchievementItems(),
@@ -133,8 +157,8 @@ class BottomPanelWidget extends StatelessWidget {
 
   Widget _buildAchievementItems() {
     return Container(
-      margin: const EdgeInsets.only(top: 16),
-      padding: const EdgeInsets.all(12),
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: Colors.amber.shade50,
         borderRadius: BorderRadius.circular(8),
@@ -145,17 +169,17 @@ class BottomPanelWidget extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.emoji_events, color: Colors.amber, size: 20),
-              const SizedBox(width: 8),
-              const Text('Achievements', style: TextStyle(fontWeight: FontWeight.bold)),
-              const SizedBox(width: 8),
+              const Icon(Icons.emoji_events, color: Colors.amber, size: 18),
+              const SizedBox(width: 10),
+              const Text('Achievements', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+              const SizedBox(width: 10),
               Text(
                 '${achievements.length}',
-                style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.amber),
+                style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.amber, fontSize: 12),
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           if (achievements.isNotEmpty)
             SizedBox(
               height: _BottomPanelConstants.achievementCardHeight,
@@ -164,7 +188,7 @@ class BottomPanelWidget extends StatelessWidget {
                 itemCount: achievements.length,
                 itemBuilder: (context, index) {
                   return Padding(
-                    padding: const EdgeInsets.only(right: 8),
+                    padding: const EdgeInsets.only(right: 10),
                     child: _buildAchievementItem(achievements.elementAt(index)),
                   );
                 },
@@ -172,16 +196,16 @@ class BottomPanelWidget extends StatelessWidget {
             )
           else
             Container(
-              height: 50,
+              height: _BottomPanelConstants.achievementCardHeight,
+              alignment: Alignment.bottomCenter,
+              padding: const EdgeInsets.only(bottom: 10),
               decoration: BoxDecoration(
                 color: Colors.amber.shade100,
                 borderRadius: BorderRadius.circular(6),
               ),
-              child: Center(
-                child: Text(
-                  'No achievements yet',
-                  style: TextStyle(color: Colors.amber.shade700, fontStyle: FontStyle.italic),
-                ),
+              child: Text(
+                'No achievements yet',
+                style: TextStyle(color: Colors.amber.shade700, fontStyle: FontStyle.italic),
               ),
             ),
         ],
@@ -217,6 +241,8 @@ class _TrackingStatusWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
+      height: _BottomPanelConstants.buttonSize,
+      alignment: Alignment.center,
       padding: const EdgeInsets.symmetric(horizontal: _BottomPanelConstants.trackingStatusPadding, vertical: 6),
       decoration: BoxDecoration(
         color: color,
@@ -224,6 +250,7 @@ class _TrackingStatusWidget extends StatelessWidget {
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(
             icon,
@@ -263,18 +290,30 @@ class _AchievementCard extends StatelessWidget {
     return Container(
       width: _BottomPanelConstants.achievementCardWidth,
       padding: const EdgeInsets.all(_BottomPanelConstants.achievementCardPadding),
+      alignment: Alignment.center,
       decoration: BoxDecoration(
         color: color.withOpacity(0.1),
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: color),
       ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(icon, color: color, size: _BottomPanelConstants.achievementIconSize),
           const SizedBox(height: 4),
-          Text(title, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
-          Text(subtitle, style: const TextStyle(fontSize: 8)),
+          Text(
+            title,
+            style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          Text(
+            subtitle,
+            style: const TextStyle(fontSize: 8),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
         ],
       ),
     );
