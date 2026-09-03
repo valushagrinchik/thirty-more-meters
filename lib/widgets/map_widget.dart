@@ -1,0 +1,118 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:thirty_more_meters/services/achievement_service.dart';
+
+class MapWidget extends StatelessWidget {
+  final MapController mapController;
+  final LatLng? currentLocation;
+  final List<LatLng> pathPoints;
+  final List<Marker> customMarkers;
+  final VoidCallback onCenterLocation;
+  final AchievementService achievementService;
+
+  const MapWidget({
+    super.key,
+    required this.mapController,
+    required this.currentLocation,
+    required this.pathPoints,
+    required this.customMarkers,
+    required this.onCenterLocation,
+    required this.achievementService,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        FlutterMap(
+          mapController: mapController,
+          options: MapOptions(
+            initialCenter: currentLocation ?? const LatLng(37.7749, -122.4194),
+            initialZoom: 15.0,
+          ),
+          children: [
+            TileLayer(
+              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+              userAgentPackageName: 'com.example.thirty_more_meters',
+              additionalOptions: {
+                'User-Agent': 'ThirtyMoreMeters/1.0 (Flutter Map App)',
+              },
+            ),
+            if (currentLocation != null)
+              MarkerLayer(
+                markers: [
+                  Marker(
+                    point: currentLocation!,
+                    width: 40,
+                    height: 40,
+                    child: const Icon(
+                      Icons.location_on,
+                      color: Colors.red,
+                      size: 40,
+                    ),
+                  ),
+                ],
+              ),
+            if (pathPoints.isNotEmpty)
+              PolylineLayer(
+                polylines: [
+                  Polyline(
+                    points: pathPoints,
+                    strokeWidth: 4.0,
+                    color: Colors.blue,
+                  ),
+                ],
+              ),
+            if (customMarkers.isNotEmpty)
+              MarkerLayer(
+                markers: customMarkers,
+              ),
+          ],
+        ),
+        // Achievement badge - moved to safe area
+        if (achievementService.achievements.isNotEmpty)
+          Positioned(
+            right: 16,
+            top: MediaQuery.of(context).padding.top + 16,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: Colors.amber,
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.amber.withOpacity(0.5),
+                    spreadRadius: 2,
+                    blurRadius: 8,
+                  ),
+                ],
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.emoji_events, color: Colors.white, size: 20),
+                  const SizedBox(width: 4),
+                  Text(
+                    '${achievementService.achievements.length}',
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        // Center button on map - moved to safe area
+        Positioned(
+          right: 16,
+          bottom: MediaQuery.of(context).padding.bottom + 16,
+          child: FloatingActionButton(
+            mini: true,
+            onPressed: onCenterLocation,
+            backgroundColor: Colors.blue,
+            child: const Icon(Icons.my_location, color: Colors.white, size: 20),
+          ),
+        ),
+      ],
+    );
+  }
+}

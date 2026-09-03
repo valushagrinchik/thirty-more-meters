@@ -3,7 +3,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:thirty_more_meters/pages/auth_page.dart';
-import 'package:thirty_more_meters/pages/home_page.dart';
+import 'package:thirty_more_meters/pages/map_page.dart';
 import 'package:thirty_more_meters/services/auth_service.dart';
 
 Future<void> main() async {
@@ -52,7 +52,7 @@ class MainApp extends StatelessWidget {
           }
 
           if (snapshot.hasData && snapshot.data != null) {
-            return HomePage();
+            return const MapPage();
           }
 
           return const AuthPage();
