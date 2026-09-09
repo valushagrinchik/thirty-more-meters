@@ -8,17 +8,18 @@ class _BottomPanelConstants {
   static const double panelHeightPercentage = 0.35;
   static const double padding = 10.0;
   static const double trackingStatusPadding = 8.0;
-  static const double buttonSize = 40.0;
+  static const double buttonHeight = 40.0;
   static const double buttonSpacing = 10.0;
   static const double rowSpacing = 10.0;
   static const double achievementCardWidth = 80.0;
   static const double achievementCardHeight = 74.0;
   static const double achievementCardPadding = 4.0;
   static const double achievementIconSize = 24.0;
-  
+
   static const Color backgroundColor = Colors.white;
   static const Color trackingColor = Colors.red;
   static const Color stoppedColor = Colors.green;
+  static const Color pausedColor = Colors.amber;
   static const Color shadowColor = Colors.black;
   static const double shadowOpacity = 0.1;
   static const double shadowSpreadRadius = 1.0;
@@ -27,26 +28,43 @@ class _BottomPanelConstants {
 
 class BottomPanelWidget extends StatelessWidget {
   final bool isTracking;
+  final bool isPaused;
   final Duration trackingDuration;
-  final VoidCallback onStartStopTracking;
-  final VoidCallback? onSave;
-  final bool canSave;
+  final VoidCallback onStart;
+  final VoidCallback onPause;
+  final VoidCallback onContinue;
+  final VoidCallback onStop;
   final String userName;
   final Set<String> achievements;
 
   const BottomPanelWidget({
     super.key,
     required this.isTracking,
+    required this.isPaused,
     required this.trackingDuration,
-    required this.onStartStopTracking,
-    this.onSave,
-    this.canSave = false,
+    required this.onStart,
+    required this.onPause,
+    required this.onContinue,
+    required this.onStop,
     required this.userName,
     required this.achievements,
   });
 
   @override
   Widget build(BuildContext context) {
+    final Color statusColor;
+    final IconData statusIcon;
+    if (isTracking) {
+      statusColor = _BottomPanelConstants.trackingColor;
+      statusIcon = Icons.location_searching;
+    } else if (isPaused) {
+      statusColor = _BottomPanelConstants.pausedColor;
+      statusIcon = Icons.pause_circle;
+    } else {
+      statusColor = _BottomPanelConstants.stoppedColor;
+      statusIcon = Icons.check_circle;
+    }
+
     return ClipRRect(
       borderRadius: const BorderRadius.only(
         topLeft: Radius.circular(_BottomPanelConstants.cornerRadius),
@@ -75,53 +93,12 @@ class BottomPanelWidget extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   _TrackingStatusWidget(
-                    icon: isTracking ? Icons.location_searching : Icons.check_circle,
+                    icon: statusIcon,
                     duration: _formatDuration(trackingDuration),
-                    color: isTracking ? _BottomPanelConstants.trackingColor : _BottomPanelConstants.stoppedColor,
+                    color: statusColor,
                   ),
                   const SizedBox(width: _BottomPanelConstants.buttonSpacing),
-                  SizedBox(
-                    width: _BottomPanelConstants.buttonSize,
-                    height: _BottomPanelConstants.buttonSize,
-                    child: ElevatedButton(
-                      onPressed: onStartStopTracking,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: isTracking ? _BottomPanelConstants.trackingColor : _BottomPanelConstants.stoppedColor,
-                        foregroundColor: Colors.white,
-                        padding: EdgeInsets.zero,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                      child: Icon(
-                        isTracking ? Icons.stop : Icons.play_arrow,
-                        size: 20,
-                      ),
-                    ),
-                  ),
-                  if (onSave != null) ...[
-                    const SizedBox(width: _BottomPanelConstants.buttonSpacing),
-                    SizedBox(
-                      width: _BottomPanelConstants.buttonSize,
-                      height: _BottomPanelConstants.buttonSize,
-                      child: ElevatedButton(
-                        onPressed: (!isTracking && canSave) ? onSave : null,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.blue,
-                          foregroundColor: Colors.white,
-                          disabledBackgroundColor: Colors.grey.shade300,
-                          padding: EdgeInsets.zero,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                        ),
-                        child: const Icon(
-                          Icons.save,
-                          size: 20,
-                        ),
-                      ),
-                    ),
-                  ],
+                  ..._buildControlButtons(),
                 ],
               ),
               const SizedBox(height: _BottomPanelConstants.buttonSpacing),
@@ -141,6 +118,59 @@ class BottomPanelWidget extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  List<Widget> _buildControlButtons() {
+    final buttons = <Widget>[];
+
+    if (!isTracking && !isPaused) {
+      buttons.add(
+        _ControlButton(
+          onPressed: onStart,
+          label: 'Start',
+          icon: Icons.play_arrow,
+          color: _BottomPanelConstants.stoppedColor,
+        ),
+      );
+    } else if (isTracking) {
+      buttons.add(
+        _ControlButton(
+          onPressed: onPause,
+          label: 'Pause',
+          icon: Icons.pause,
+          color: _BottomPanelConstants.pausedColor,
+        ),
+      );
+      buttons.add(const SizedBox(width: _BottomPanelConstants.buttonSpacing));
+      buttons.add(
+        _ControlButton(
+          onPressed: onStop,
+          label: 'Stop',
+          icon: Icons.stop,
+          color: _BottomPanelConstants.trackingColor,
+        ),
+      );
+    } else if (isPaused) {
+      buttons.add(
+        _ControlButton(
+          onPressed: onContinue,
+          label: 'Continue',
+          icon: Icons.play_arrow,
+          color: _BottomPanelConstants.stoppedColor,
+        ),
+      );
+      buttons.add(const SizedBox(width: _BottomPanelConstants.buttonSpacing));
+      buttons.add(
+        _ControlButton(
+          onPressed: onStop,
+          label: 'Stop',
+          icon: Icons.stop,
+          color: _BottomPanelConstants.trackingColor,
+        ),
+      );
+    }
+
+    return buttons;
   }
 
   String _formatDuration(Duration duration) {
@@ -227,6 +257,38 @@ class BottomPanelWidget extends StatelessWidget {
   }
 }
 
+class _ControlButton extends StatelessWidget {
+  final VoidCallback? onPressed;
+  final String label;
+  final IconData icon;
+  final Color color;
+
+  const _ControlButton({
+    required this.onPressed,
+    required this.label,
+    required this.icon,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ElevatedButton.icon(
+      onPressed: onPressed,
+      icon: Icon(icon, size: 18),
+      label: Text(label, style: const TextStyle(fontSize: 12)),
+      style: ElevatedButton.styleFrom(
+        backgroundColor: color,
+        foregroundColor: Colors.white,
+        minimumSize: const Size(0, _BottomPanelConstants.buttonHeight),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+        ),
+      ),
+    );
+  }
+}
+
 class _TrackingStatusWidget extends StatelessWidget {
   final IconData icon;
   final String duration;
@@ -241,7 +303,7 @@ class _TrackingStatusWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: _BottomPanelConstants.buttonSize,
+      height: _BottomPanelConstants.buttonHeight,
       alignment: Alignment.center,
       padding: const EdgeInsets.symmetric(horizontal: _BottomPanelConstants.trackingStatusPadding, vertical: 6),
       decoration: BoxDecoration(

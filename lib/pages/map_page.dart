@@ -8,9 +8,11 @@ import 'package:thirty_more_meters/services/auth_service.dart';
 import 'package:thirty_more_meters/services/achievement_service.dart';
 import 'package:thirty_more_meters/services/location_service.dart';
 import 'package:thirty_more_meters/services/routing_service.dart';
+import 'package:thirty_more_meters/services/building_service.dart';
 import 'package:thirty_more_meters/services/save_service.dart';
 import 'package:thirty_more_meters/widgets/map_widget.dart';
 import 'package:thirty_more_meters/widgets/bottom_panel_widget.dart';
+import 'package:thirty_more_meters/pages/journeys_list_page.dart';
 
 class MapPage extends StatefulWidget {
   const MapPage({super.key});
@@ -35,7 +37,11 @@ class _MapPageState extends State<MapPage> {
   Timer? _durationTimer;
   List<MarkerData> _customMarkerData = [];
   bool _hasPromptedForCurrentStationary = false;
-  
+  List<BuildingPolygon> _buildings = [];
+  LatLng? _lastBuildingFetchLocation;
+  bool _journeySaved = false;
+  bool _isPaused = false;
+
   final LocationService _locationService = LocationService();
   final RoutingService _routingService = RoutingService();
   final AchievementService _achievementService = AchievementService();
@@ -115,6 +121,8 @@ class _MapPageState extends State<MapPage> {
 
     setState(() {
       _isTracking = true;
+      _isPaused = false;
+      _journeySaved = false;
       if (!continueRoute) {
         _pathPoints.clear();
         _previousPaths.clear();
@@ -127,6 +135,7 @@ class _MapPageState extends State<MapPage> {
 
     // Add achievement for starting tracking
     if (!continueRoute) {
+      _achievementService.resetAchievements();
       _achievementService.achievements.add('first_steps');
       setState(() {});
     }
@@ -140,15 +149,42 @@ class _MapPageState extends State<MapPage> {
       }
     });
 
-    // Get current location immediately when starting tracking
-    await _getCurrentLocationAndCenter();
+    // Get current location immediately when starting a new route and center the map.
+    // When continuing we keep the current viewport so the user's zoom/pan is preserved.
+    if (!continueRoute) {
+      await _getCurrentLocationAndCenter();
+    }
+
+    if (_currentLocation != null) {
+      await _fetchBuildingsIfNeeded(_currentLocation!);
+      // Adjust the starting point away from any building before tracking begins.
+      final adjusted = BuildingService.adjustPoint(_currentLocation!, _buildings);
+      if (adjusted != _currentLocation) {
+        _currentLocation = adjusted;
+        if (mounted) setState(() {});
+      }
+      if (!continueRoute) {
+        mapController.move(_currentLocation!, 15.0);
+      }
+    }
 
     _locationSubscription = _locationService.locationStream?.listen((LocationData locationData) async {
       if (!mounted) return;
-      
+
       if (locationData.latitude != null && locationData.longitude != null) {
-        final newPoint = LatLng(locationData.latitude!, locationData.longitude!);
-        
+        final rawPoint = LatLng(locationData.latitude!, locationData.longitude!);
+
+        // Ensure building data is loaded for the first point.
+        if (_buildings.isEmpty) {
+          await _fetchBuildingsIfNeeded(rawPoint);
+        } else {
+          unawaited(_fetchBuildingsIfNeeded(rawPoint));
+        }
+
+        // If the raw GPS point is inside a building, move it outside to keep
+        // the walking path on the street/sidewalk/park.
+        final newPoint = BuildingService.adjustPoint(rawPoint, _buildings);
+
         // Check for significant movement
         if (_lastSignificantLocation == null) {
           _lastSignificantLocation = newPoint;
@@ -177,14 +213,14 @@ class _MapPageState extends State<MapPage> {
             });
           }
         }
-        
-        // Get road-based route from last point to new point
+
+        // Use the building-adjusted point so the path stays outside buildings.
         List<LatLng> routePoints = [newPoint];
         if (_pathPoints.isNotEmpty) {
           final lastPoint = _pathPoints.last;
           routePoints = await _routingService.getRoutePoints(lastPoint, newPoint);
         }
-        
+
         if (mounted) {
           setState(() {
             _currentLocation = newPoint;
@@ -197,9 +233,6 @@ class _MapPageState extends State<MapPage> {
         if (mounted) {
           setState(() {}); // Update UI with new achievements
         }
-        
-        // Center map on current location
-        mapController.move(newPoint, 15.0);
       }
     });
   }
@@ -218,13 +251,56 @@ class _MapPageState extends State<MapPage> {
     });
   }
 
-  Future<void> _toggleTracking() async {
-    if (_isTracking) {
-      await _stopTracking();
-    } else if (_pathPoints.isNotEmpty) {
-      await _startTracking(continueRoute: true);
-    } else {
-      await _startTracking();
+  Future<void> _startNewTracking() async {
+    setState(() {
+      _isPaused = false;
+      _journeySaved = false;
+      _pathPoints.clear();
+      _previousPaths.clear();
+      _trackingDuration = Duration.zero;
+      _trackingStartTime = null;
+      _currentLocation = null;
+      _customMarkerData.clear();
+    });
+    await _startTracking(continueRoute: false);
+  }
+
+  Future<void> _pauseTracking() async {
+    await _stopTracking();
+    setState(() {
+      _isPaused = true;
+    });
+  }
+
+  Future<void> _resumeTracking() async {
+    await _startTracking(continueRoute: true);
+  }
+
+  Future<void> _stopAndSave() async {
+    await _stopTracking();
+    setState(() {
+      _isPaused = true;
+    });
+    final saved = await _saveJourney();
+    if (saved && mounted) {
+      setState(() {
+        _isPaused = false;
+      });
+    }
+  }
+
+  Future<void> _fetchBuildingsIfNeeded(LatLng location) async {
+    const double refetchDistanceMeters = 100.0;
+
+    if (_lastBuildingFetchLocation != null) {
+      final distance = const Distance().distance(_lastBuildingFetchLocation!, location);
+      if (distance < refetchDistanceMeters) return;
+    }
+
+    _lastBuildingFetchLocation = location;
+    final buildings = await BuildingService.fetchBuildings(location);
+    if (mounted) {
+      _buildings = buildings;
     }
   }
 
@@ -232,6 +308,23 @@ class _MapPageState extends State<MapPage> {
     setState(() {
       _customMarkerData.add(MarkerData(point: position, label: label));
     });
+  }
+
+  void _showTopSnackBar(String message, {Duration duration = const Duration(seconds: 2)}) {
+    final screenHeight = MediaQuery.of(context).size.height;
+    final statusBarHeight = MediaQuery.of(context).padding.top;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        behavior: SnackBarBehavior.floating,
+        margin: EdgeInsets.only(
+          bottom: screenHeight - statusBarHeight - 100,
+          left: 16,
+          right: 16,
+        ),
+        duration: duration,
+      ),
+    );
   }
 
   List<Marker> _buildMarkers() {
@@ -244,12 +337,7 @@ class _MapPageState extends State<MapPage> {
         child: GestureDetector(
           onTap: () {
             // Show marker info when tapped
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(label),
-                duration: const Duration(seconds: 2),
-              ),
-            );
+            _showTopSnackBar(label);
           },
           child: const Icon(Icons.location_on, color: Colors.orange, size: 32),
         ),
@@ -257,36 +345,39 @@ class _MapPageState extends State<MapPage> {
     }).toList();
   }
 
-  Future<void> _saveJourney() async {
-    if (_pathPoints.isEmpty) return;
+  Future<bool> _saveJourney() async {
+    if (_pathPoints.isEmpty) return false;
 
     try {
+      _achievementService.achievements.add('journey_end');
       final saved = await SaveService.saveJourney(
         pathPoints: _pathPoints,
         duration: _trackingDuration,
         markers: _customMarkerData,
+        achievements: _achievementService.achievements,
       );
       if (saved) {
-        _achievementService.achievements.add('journey_end');
+        _journeySaved = true;
+        _trackingDuration = Duration.zero;
+        _trackingStartTime = null;
+        _achievementService.resetAchievements();
+        _pathPoints.clear();
+        _previousPaths.clear();
+        _customMarkerData.clear();
+      } else {
+        _achievementService.achievements.remove('journey_end');
       }
       if (mounted) {
         setState(() {});
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(saved ? 'Journey saved' : 'Failed to save journey'),
-            duration: const Duration(seconds: 2),
-          ),
-        );
+        _showTopSnackBar(saved ? 'Journey saved' : 'Failed to save journey');
       }
+      return saved;
     } catch (e) {
+      _achievementService.achievements.remove('journey_end');
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error saving journey: $e'),
-            duration: const Duration(seconds: 2),
-          ),
-        );
+        _showTopSnackBar('Error saving journey: $e');
       }
+      return false;
     }
   }
 
@@ -405,12 +496,36 @@ class _MapPageState extends State<MapPage> {
                   right: 0,
                   child: BottomPanelWidget(
                     isTracking: _isTracking,
+                    isPaused: _isPaused,
                     trackingDuration: _trackingDuration,
-                    onStartStopTracking: _toggleTracking,
-                    onSave: _saveJourney,
-                    canSave: _pathPoints.isNotEmpty,
+                    onStart: _startNewTracking,
+                    onPause: _pauseTracking,
+                    onContinue: _resumeTracking,
+                    onStop: _stopAndSave,
                     userName: _authService.currentUser?.displayName ?? _authService.currentUser?.email ?? 'User',
                     achievements: _achievementService.achievements,
+                  ),
+                ),
+                // Link to saved journeys
+                Positioned(
+                  top: MediaQuery.of(context).padding.top + 16,
+                  right: 16,
+                  child: Material(
+                    elevation: 4,
+                    borderRadius: BorderRadius.circular(8),
+                    color: Colors.white,
+                    child: IconButton(
+                      icon: const Icon(Icons.list, color: Colors.blue),
+                      tooltip: 'Saved Journeys',
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const JourneysListPage(),
+                          ),
+                        );
+                      },
+                    ),
                   ),
                 ),
               ],

@@ -41,6 +41,10 @@ class MainApp extends StatelessWidget {
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
+        snackBarTheme: SnackBarThemeData(
+          backgroundColor: Colors.green.withOpacity(0.5),
+          contentTextStyle: const TextStyle(color: Colors.white),
+        ),
       ),
       home: StreamBuilder<User?>(
         stream: AuthService().authStateChanges,

@@ -19,7 +19,7 @@ class SaveService {
 
     _database = await openDatabase(
       path,
-      version: 1,
+      version: 3,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE $_tableName (
@@ -27,18 +27,38 @@ class SaveService {
             timestamp TEXT NOT NULL,
             durationSeconds INTEGER NOT NULL,
             pathPoints TEXT NOT NULL,
-            markers TEXT NOT NULL
+            markers TEXT NOT NULL,
+            achievements TEXT NOT NULL DEFAULT '[]'
           )
         ''');
       },
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 3) {
+          await _ensureAchievementsColumn(db);
+        }
+      },
     );
     return _database!;
+  }
+
+  static Future<void> _ensureAchievementsColumn(Database db) async {
+    final columns = await db.rawQuery('PRAGMA table_info($_tableName)');
+    final hasAchievements = columns.any((column) {
+      return column['name'] == 'achievements';
+    });
+
+    if (!hasAchievements) {
+      await db.execute(
+        "ALTER TABLE $_tableName ADD COLUMN achievements TEXT NOT NULL DEFAULT '[]'",
+      );
+    }
   }
 
   static Future<bool> saveJourney({
     required List<LatLng> pathPoints,
     required Duration duration,
     List<MarkerData> markers = const [],
+    Set<String> achievements = const <String>{},
   }) async {
     final journey = {
       'timestamp': DateTime.now().toIso8601String(),
@@ -49,6 +69,7 @@ class SaveService {
       'markers': markers
           .map((m) => {'lat': m.point.latitude, 'lng': m.point.longitude, 'label': m.label})
           .toList(),
+      'achievements': achievements.toList(),
     };
 
     if (kIsWeb) {
@@ -63,6 +84,7 @@ class SaveService {
         'durationSeconds': journey['durationSeconds'],
         'pathPoints': jsonEncode(journey['pathPoints']),
         'markers': jsonEncode(journey['markers']),
+        'achievements': jsonEncode(journey['achievements']),
       },
     );
     return id > 0;
@@ -93,6 +115,7 @@ class SaveService {
         'durationSeconds': row['durationSeconds'] as int,
         'pathPoints': jsonDecode(row['pathPoints'] as String),
         'markers': jsonDecode(row['markers'] as String),
+        'achievements': jsonDecode(row['achievements'] as String? ?? '[]'),
       };
     }).toList();
   }
