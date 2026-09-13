@@ -3,6 +3,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:thirty_more_meters/models/achievement_model.dart';
 import 'package:thirty_more_meters/services/achievement_service.dart';
+import 'package:thirty_more_meters/utils/path_metrics.dart';
 import 'package:thirty_more_meters/widgets/map_widget.dart';
 
 class JourneyDetailPage extends StatefulWidget {
@@ -22,8 +23,10 @@ class _JourneyDetailPageState extends State<JourneyDetailPage> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final path = _decodePath();
-      if (path.isNotEmpty) {
-        final bounds = LatLngBounds.fromPoints(path);
+      final rawPath = _decodeRawPath();
+      final points = [...path, ...rawPath];
+      if (points.isNotEmpty) {
+        final bounds = LatLngBounds.fromPoints(points);
         _mapController.fitCamera(
           CameraFit.bounds(bounds: bounds, padding: const EdgeInsets.all(40)),
         );
@@ -33,6 +36,14 @@ class _JourneyDetailPageState extends State<JourneyDetailPage> {
 
   List<LatLng> _decodePath() {
     final points = widget.journey['pathPoints'] as List<dynamic>? ?? [];
+    return points.map((p) {
+      final point = p as Map<String, dynamic>;
+      return LatLng(point['lat'] as double, point['lng'] as double);
+    }).toList();
+  }
+
+  List<LatLng> _decodeRawPath() {
+    final points = widget.journey['rawPath'] as List<dynamic>? ?? [];
     return points.map((p) {
       final point = p as Map<String, dynamic>;
       return LatLng(point['lat'] as double, point['lng'] as double);
@@ -51,9 +62,9 @@ class _JourneyDetailPageState extends State<JourneyDetailPage> {
         height: 40,
         child: GestureDetector(
           onTap: () {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(label)),
-            );
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(SnackBar(content: Text(label)));
           },
           child: const Icon(Icons.location_on, color: Colors.orange, size: 32),
         ),
@@ -69,9 +80,16 @@ class _JourneyDetailPageState extends State<JourneyDetailPage> {
   @override
   Widget build(BuildContext context) {
     final pathPoints = _decodePath();
+    final rawPath = _decodeRawPath();
     final markers = _decodeMarkers();
     final achievements = _decodeAchievements();
-    final duration = Duration(seconds: widget.journey['durationSeconds'] as int? ?? 0);
+    final duration = Duration(
+      seconds: widget.journey['durationSeconds'] as int? ?? 0,
+    );
+    final storedDistance = widget.journey['distanceMeters'] as double? ?? 0;
+    final distanceMeters = storedDistance > 0
+        ? storedDistance
+        : PathMetrics.totalDistance(pathPoints);
     final timestamp = widget.journey['timestamp'] as String? ?? '';
     final dateTime = _formatDateTime(timestamp);
 
@@ -85,8 +103,8 @@ class _JourneyDetailPageState extends State<JourneyDetailPage> {
               mapController: _mapController,
               currentLocation: pathPoints.isNotEmpty ? pathPoints.first : null,
               pathPoints: pathPoints,
+              rawPath: rawPath,
               customMarkers: markers,
-              onCenterLocation: () {},
               achievementService: AchievementService(),
             ),
           ),
@@ -106,9 +124,20 @@ class _JourneyDetailPageState extends State<JourneyDetailPage> {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  _InfoRow(icon: Icons.timer, text: 'Duration: ${_formatDuration(duration)}'),
+                  _InfoRow(
+                    icon: Icons.timer,
+                    text: 'Duration: ${_formatDuration(duration)}',
+                  ),
                   const SizedBox(height: 8),
-                  _InfoRow(icon: Icons.location_on, text: '${pathPoints.length} route points'),
+                  _InfoRow(
+                    icon: Icons.location_on,
+                    text: '${pathPoints.length} route points',
+                  ),
+                  const SizedBox(height: 8),
+                  _InfoRow(
+                    icon: Icons.straighten,
+                    text: _formatDistance(distanceMeters),
+                  ),
                   const SizedBox(height: 12),
                   Text(
                     'Achievements',
@@ -132,11 +161,18 @@ class _JourneyDetailPageState extends State<JourneyDetailPage> {
                             color: achievement?.color ?? Colors.amber,
                             size: 18,
                           ),
-                          label: Text(title, style: const TextStyle(fontSize: 12)),
-                          backgroundColor: (achievement?.color ?? Colors.amber).withOpacity(0.1),
-                          side: BorderSide(color: achievement?.color ?? Colors.amber),
+                          label: Text(
+                            title,
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                          backgroundColor: (achievement?.color ?? Colors.amber)
+                              .withOpacity(0.1),
+                          side: BorderSide(
+                            color: achievement?.color ?? Colors.amber,
+                          ),
                           padding: EdgeInsets.zero,
-                          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          materialTapTargetSize:
+                              MaterialTapTargetSize.shrinkWrap,
                         );
                       }).toList(),
                     ),
@@ -168,6 +204,13 @@ class _JourneyDetailPageState extends State<JourneyDetailPage> {
       return '$hours:$minutes:$seconds';
     }
     return '$minutes:$seconds';
+  }
+
+  String _formatDistance(double meters) {
+    if (meters >= 1000) {
+      return 'Distance: ${(meters / 1000).toStringAsFixed(2)} km';
+    }
+    return 'Distance: ${meters.toStringAsFixed(0)} m';
   }
 }
 

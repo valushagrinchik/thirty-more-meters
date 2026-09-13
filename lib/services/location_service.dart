@@ -1,4 +1,5 @@
 import 'package:location/location.dart';
+import 'package:permission_handler/permission_handler.dart' as ph;
 import 'dart:async';
 
 class LocationService {
@@ -22,6 +23,11 @@ class LocationService {
   Future<PermissionStatus> requestPermission() async {
     return await _location.requestPermission();
   }
+
+  Future<bool> requestLocationPermission() async {
+    final permission = await ph.Permission.location.request();
+    return permission == ph.PermissionStatus.granted;
+  }
   
   Future<LocationData?> getLocation() async {
     try {
@@ -33,6 +39,14 @@ class LocationService {
   
   void enableBackgroundMode({required bool enable}) {
     _location.enableBackgroundMode(enable: enable);
+  }
+
+  Future<void> configureForTracking() async {
+    await _location.changeSettings(
+      accuracy: LocationAccuracy.high,
+      interval: 5000, // ms — keep updates infrequent to avoid overloading the UI thread
+      distanceFilter: 5.0, // meters — only significant moves produce new events
+    );
   }
   
   void dispose() {

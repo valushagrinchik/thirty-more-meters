@@ -1,20 +1,17 @@
 import 'package:flutter/material.dart';
-import 'package:thirty_more_meters/services/auth_service.dart';
-import 'package:thirty_more_meters/services/achievement_service.dart';
 import 'package:thirty_more_meters/models/achievement_model.dart';
 
 class _BottomPanelConstants {
   static const double cornerRadius = 20.0;
-  static const double panelHeightPercentage = 0.35;
   static const double padding = 10.0;
+  static const double rowSpacing = 4.0;
   static const double trackingStatusPadding = 8.0;
   static const double buttonHeight = 40.0;
   static const double buttonSpacing = 10.0;
-  static const double rowSpacing = 10.0;
-  static const double achievementCardWidth = 80.0;
-  static const double achievementCardHeight = 74.0;
+  static const double achievementCardWidth = 64.0;
+  static const double achievementCardHeight = 50.0;
   static const double achievementCardPadding = 4.0;
-  static const double achievementIconSize = 24.0;
+  static const double achievementIconSize = 18.0;
 
   static const Color backgroundColor = Colors.white;
   static const Color trackingColor = Colors.red;
@@ -27,27 +24,40 @@ class _BottomPanelConstants {
 }
 
 class BottomPanelWidget extends StatelessWidget {
+  static const double cornerRadius = _BottomPanelConstants.cornerRadius;
+  static const double panelHeight = 280.0;
+
   final bool isTracking;
   final bool isPaused;
-  final Duration trackingDuration;
+  final ValueNotifier<Duration> trackingDurationNotifier;
   final VoidCallback onStart;
   final VoidCallback onPause;
   final VoidCallback onContinue;
   final VoidCallback onStop;
+  final VoidCallback onSave;
+  final VoidCallback onReset;
+  final bool canSave;
   final String userName;
-  final Set<String> achievements;
+  final List<String> achievements;
+  final bool snapToRoads;
+  final ValueChanged<bool>? onSnapToRoadsChanged;
 
   const BottomPanelWidget({
     super.key,
     required this.isTracking,
     required this.isPaused,
-    required this.trackingDuration,
+    required this.trackingDurationNotifier,
     required this.onStart,
     required this.onPause,
     required this.onContinue,
     required this.onStop,
+    required this.onSave,
+    required this.onReset,
+    required this.canSave,
     required this.userName,
     required this.achievements,
+    this.snapToRoads = false,
+    this.onSnapToRoadsChanged,
   });
 
   @override
@@ -55,68 +65,96 @@ class BottomPanelWidget extends StatelessWidget {
     final Color statusColor;
     final IconData statusIcon;
     if (isTracking) {
-      statusColor = _BottomPanelConstants.trackingColor;
+      statusColor = _BottomPanelConstants.stoppedColor;
       statusIcon = Icons.location_searching;
     } else if (isPaused) {
       statusColor = _BottomPanelConstants.pausedColor;
       statusIcon = Icons.pause_circle;
     } else {
-      statusColor = _BottomPanelConstants.stoppedColor;
+      statusColor = _BottomPanelConstants.trackingColor;
       statusIcon = Icons.check_circle;
     }
 
-    return ClipRRect(
-      borderRadius: const BorderRadius.only(
-        topLeft: Radius.circular(_BottomPanelConstants.cornerRadius),
-      ),
-      child: Container(
-        constraints: BoxConstraints(
-          minHeight: MediaQuery.of(context).size.height * _BottomPanelConstants.panelHeightPercentage,
-        ),
-        decoration: BoxDecoration(
-          color: _BottomPanelConstants.backgroundColor,
-          boxShadow: [
-            BoxShadow(
-              color: _BottomPanelConstants.shadowColor.withOpacity(_BottomPanelConstants.shadowOpacity),
-              spreadRadius: _BottomPanelConstants.shadowSpreadRadius,
-              blurRadius: _BottomPanelConstants.shadowBlurRadius,
+    return ValueListenableBuilder<Duration>(
+      valueListenable: trackingDurationNotifier,
+      builder: (context, trackingDuration, _) {
+        return Positioned(
+          bottom: 0,
+          left: 0,
+          right: 0,
+          child: ClipRRect(
+            borderRadius: const BorderRadius.only(
+              topLeft: Radius.circular(_BottomPanelConstants.cornerRadius),
             ),
-          ],
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(_BottomPanelConstants.padding),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  _TrackingStatusWidget(
-                    icon: statusIcon,
-                    duration: _formatDuration(trackingDuration),
-                    color: statusColor,
+            child: Container(
+              constraints: const BoxConstraints.tightFor(height: panelHeight),
+              decoration: BoxDecoration(
+                color: _BottomPanelConstants.backgroundColor,
+                boxShadow: [
+                  BoxShadow(
+                    color: _BottomPanelConstants.shadowColor.withOpacity(
+                      _BottomPanelConstants.shadowOpacity,
+                    ),
+                    spreadRadius: _BottomPanelConstants.shadowSpreadRadius,
+                    blurRadius: _BottomPanelConstants.shadowBlurRadius,
                   ),
-                  const SizedBox(width: _BottomPanelConstants.buttonSpacing),
-                  ..._buildControlButtons(),
                 ],
               ),
-              const SizedBox(height: _BottomPanelConstants.buttonSpacing),
-              Center(
-                child: Text(
-                  'Welcome, $userName!',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                  textAlign: TextAlign.center,
+              child: Padding(
+                padding: const EdgeInsets.all(_BottomPanelConstants.padding),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        _TrackingStatusWidget(
+                          icon: statusIcon,
+                          duration: _formatDuration(trackingDuration),
+                          color: statusColor,
+                        ),
+                        Flexible(
+                          child: SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              children: _buildControlButtons(),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: _BottomPanelConstants.buttonSpacing),
+                    Center(
+                      child: Text(
+                        'Welcome, $userName!',
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.bold),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                    if (onSnapToRoadsChanged != null)
+                      SwitchListTile(
+                        title: const Text('Snap to roads'),
+                        subtitle: const Text('Keep path on pedestrian ways'),
+                        value: snapToRoads,
+                        onChanged: onSnapToRoadsChanged,
+                        activeThumbColor: Colors.white,
+                        activeTrackColor: Colors.blue,
+                        contentPadding: EdgeInsets.zero,
+                      ),
+                    const SizedBox(height: _BottomPanelConstants.rowSpacing),
+                    _buildAchievementItems(),
+                  ],
                 ),
               ),
-              const SizedBox(height: _BottomPanelConstants.rowSpacing),
-              _buildAchievementItems(),
-            ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -124,14 +162,34 @@ class BottomPanelWidget extends StatelessWidget {
     final buttons = <Widget>[];
 
     if (!isTracking && !isPaused) {
-      buttons.add(
-        _ControlButton(
-          onPressed: onStart,
-          label: 'Start',
-          icon: Icons.play_arrow,
-          color: _BottomPanelConstants.stoppedColor,
-        ),
-      );
+      if (canSave) {
+        buttons.add(
+          _ControlButton(
+            onPressed: onSave,
+            label: 'Save',
+            icon: Icons.save,
+            color: Colors.blue,
+          ),
+        );
+        buttons.add(const SizedBox(width: 8));
+        buttons.add(
+          _ControlButton(
+            onPressed: onReset,
+            label: 'Reset',
+            icon: Icons.delete,
+            color: _BottomPanelConstants.trackingColor,
+          ),
+        );
+      } else {
+        buttons.add(
+          _ControlButton(
+            onPressed: onStart,
+            label: 'Start',
+            icon: Icons.play_arrow,
+            color: _BottomPanelConstants.stoppedColor,
+          ),
+        );
+      }
     } else if (isTracking) {
       buttons.add(
         _ControlButton(
@@ -141,7 +199,7 @@ class BottomPanelWidget extends StatelessWidget {
           color: _BottomPanelConstants.pausedColor,
         ),
       );
-      buttons.add(const SizedBox(width: _BottomPanelConstants.buttonSpacing));
+      buttons.add(const SizedBox(width: 8));
       buttons.add(
         _ControlButton(
           onPressed: onStop,
@@ -159,7 +217,7 @@ class BottomPanelWidget extends StatelessWidget {
           color: _BottomPanelConstants.stoppedColor,
         ),
       );
-      buttons.add(const SizedBox(width: _BottomPanelConstants.buttonSpacing));
+      buttons.add(const SizedBox(width: 8));
       buttons.add(
         _ControlButton(
           onPressed: onStop,
@@ -187,8 +245,8 @@ class BottomPanelWidget extends StatelessWidget {
 
   Widget _buildAchievementItems() {
     return Container(
-      margin: const EdgeInsets.only(top: 10),
-      padding: const EdgeInsets.all(10),
+      margin: const EdgeInsets.only(top: 4),
+      padding: const EdgeInsets.all(6),
       decoration: BoxDecoration(
         color: Colors.amber.shade50,
         borderRadius: BorderRadius.circular(8),
@@ -201,15 +259,22 @@ class BottomPanelWidget extends StatelessWidget {
             children: [
               const Icon(Icons.emoji_events, color: Colors.amber, size: 18),
               const SizedBox(width: 10),
-              const Text('Achievements', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+              const Text(
+                'Achievements',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 10),
+              ),
               const SizedBox(width: 10),
               Text(
                 '${achievements.length}',
-                style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.amber, fontSize: 12),
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: Colors.amber,
+                  fontSize: 10,
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: _BottomPanelConstants.rowSpacing),
           if (achievements.isNotEmpty)
             SizedBox(
               height: _BottomPanelConstants.achievementCardHeight,
@@ -235,7 +300,10 @@ class BottomPanelWidget extends StatelessWidget {
               ),
               child: Text(
                 'No achievements yet',
-                style: TextStyle(color: Colors.amber.shade700, fontStyle: FontStyle.italic),
+                style: TextStyle(
+                  color: Colors.amber.shade700,
+                  fontStyle: FontStyle.italic,
+                ),
               ),
             ),
         ],
@@ -281,9 +349,7 @@ class _ControlButton extends StatelessWidget {
         foregroundColor: Colors.white,
         minimumSize: const Size(0, _BottomPanelConstants.buttonHeight),
         padding: const EdgeInsets.symmetric(horizontal: 12),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       ),
     );
   }
@@ -305,7 +371,10 @@ class _TrackingStatusWidget extends StatelessWidget {
     return Container(
       height: _BottomPanelConstants.buttonHeight,
       alignment: Alignment.center,
-      padding: const EdgeInsets.symmetric(horizontal: _BottomPanelConstants.trackingStatusPadding, vertical: 6),
+      padding: const EdgeInsets.symmetric(
+        horizontal: _BottomPanelConstants.trackingStatusPadding,
+        vertical: 6,
+      ),
       decoration: BoxDecoration(
         color: color,
         borderRadius: BorderRadius.circular(8),
@@ -314,11 +383,7 @@ class _TrackingStatusWidget extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(
-            icon,
-            color: Colors.white,
-            size: 14,
-          ),
+          Icon(icon, color: Colors.white, size: 14),
           const SizedBox(width: 4),
           Text(
             duration,
@@ -351,7 +416,9 @@ class _AchievementCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: _BottomPanelConstants.achievementCardWidth,
-      padding: const EdgeInsets.all(_BottomPanelConstants.achievementCardPadding),
+      padding: const EdgeInsets.all(
+        _BottomPanelConstants.achievementCardPadding,
+      ),
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: color.withOpacity(0.1),
@@ -362,17 +429,21 @@ class _AchievementCard extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(icon, color: color, size: _BottomPanelConstants.achievementIconSize),
+          Icon(
+            icon,
+            color: color,
+            size: _BottomPanelConstants.achievementIconSize,
+          ),
           const SizedBox(height: 4),
           Text(
             title,
-            style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+            style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
           Text(
             subtitle,
-            style: const TextStyle(fontSize: 8),
+            style: const TextStyle(fontSize: 7),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),

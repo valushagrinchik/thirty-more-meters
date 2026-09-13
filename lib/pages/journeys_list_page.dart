@@ -1,16 +1,37 @@
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:thirty_more_meters/pages/edit_journey_page.dart';
 import 'package:thirty_more_meters/services/save_service.dart';
 import 'journey_detail_page.dart';
 
-class JourneysListPage extends StatelessWidget {
+class JourneysListPage extends StatefulWidget {
   const JourneysListPage({super.key});
+
+  @override
+  State<JourneysListPage> createState() => _JourneysListPageState();
+}
+
+class _JourneysListPageState extends State<JourneysListPage> {
+  late Future<List<Map<String, dynamic>>> _journeysFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _journeysFuture = SaveService.loadJourneys();
+  }
+
+  void _reload() {
+    setState(() {
+      _journeysFuture = SaveService.loadJourneys();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Saved Journeys')),
       body: FutureBuilder<List<Map<String, dynamic>>>(
-        future: SaveService.loadJourneys(),
+        future: _journeysFuture,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
@@ -25,10 +46,17 @@ class JourneysListPage extends StatelessWidget {
             itemCount: journeys.length,
             itemBuilder: (context, index) {
               final journey = journeys[index];
-              final dateTime = _formatDateTime(journey['timestamp'] as String? ?? '');
-              final duration = Duration(seconds: journey['durationSeconds'] as int? ?? 0);
-              final points = (journey['pathPoints'] as List<dynamic>? ?? []).length;
-              final achievements = (journey['achievements'] as List<dynamic>? ?? []).length;
+              final dateTime = _formatDateTime(
+                journey['timestamp'] as String? ?? '',
+              );
+              final duration = Duration(
+                seconds: journey['durationSeconds'] as int? ?? 0,
+              );
+              final points =
+                  (journey['pathPoints'] as List<dynamic>? ?? []).length;
+              final achievements =
+                  (journey['achievements'] as List<dynamic>? ?? []).length;
+              final id = journey['id'];
 
               return Card(
                 margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -38,7 +66,19 @@ class JourneysListPage extends StatelessWidget {
                   subtitle: Text(
                     '${_formatDuration(duration)} · $points points · $achievements achievements',
                   ),
-                  trailing: const Icon(Icons.chevron_right),
+                  trailing: id != null
+                      ? PopupMenuButton<String>(
+                          onSelected: (value) =>
+                              _onMenuSelected(context, value, journey),
+                          itemBuilder: (_) => const [
+                            PopupMenuItem(value: 'edit', child: Text('Edit')),
+                            PopupMenuItem(
+                              value: 'delete',
+                              child: Text('Delete'),
+                            ),
+                          ],
+                        )
+                      : const Icon(Icons.chevron_right),
                   onTap: () {
                     Navigator.push(
                       context,
@@ -54,6 +94,62 @@ class JourneysListPage extends StatelessWidget {
         },
       ),
     );
+  }
+
+  Future<void> _onMenuSelected(
+    BuildContext context,
+    String value,
+    Map<String, dynamic> journey,
+  ) async {
+    final id = journey['id'] as int?;
+    if (id == null) return;
+
+    if (value == 'edit') {
+      final updated = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => EditJourneyPage(
+            journeyId: id,
+            timestamp: journey['timestamp'] as String?,
+            pathPoints: _decodePoints(journey['pathPoints']),
+            rawPath: _decodePoints(journey['rawPath']),
+            markers: _decodeMarkers(journey['markers']),
+            achievements: _decodeStrings(journey['achievements']),
+            duration: Duration(
+              seconds: journey['durationSeconds'] as int? ?? 0,
+            ),
+          ),
+        ),
+      );
+      if (updated == true) _reload();
+    } else if (value == 'delete') {
+      await SaveService.deleteJourney(id);
+      _reload();
+    }
+  }
+
+  List<LatLng> _decodePoints(dynamic data) {
+    final points = data as List<dynamic>? ?? [];
+    return points.map((p) {
+      final point = p as Map<String, dynamic>;
+      return LatLng(point['lat'] as double, point['lng'] as double);
+    }).toList();
+  }
+
+  List<MarkerData> _decodeMarkers(dynamic data) {
+    final markers = data as List<dynamic>? ?? [];
+    return markers.map((m) {
+      final marker = m as Map<String, dynamic>;
+      return MarkerData(
+        point: LatLng(marker['lat'] as double, marker['lng'] as double),
+        label: marker['label'] as String? ?? '',
+      );
+    }).toList();
+  }
+
+  List<String> _decodeStrings(dynamic data) {
+    final list = data as List<dynamic>? ?? [];
+    return list.cast<String>();
   }
 
   String _formatDateTime(String iso) {

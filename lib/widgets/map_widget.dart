@@ -7,8 +7,12 @@ class MapWidget extends StatelessWidget {
   final MapController mapController;
   final LatLng? currentLocation;
   final List<LatLng> pathPoints;
+  final List<LatLng> rawPath;
   final List<Marker> customMarkers;
-  final VoidCallback onCenterLocation;
+  final VoidCallback? onCenterLocation;
+  final void Function(LatLng point)? onMapTap;
+  final void Function(LatLng point)? onMapLongPress;
+  final int? interactiveFlags;
   final AchievementService achievementService;
 
   const MapWidget({
@@ -16,8 +20,12 @@ class MapWidget extends StatelessWidget {
     required this.mapController,
     required this.currentLocation,
     required this.pathPoints,
+    this.rawPath = const [],
     required this.customMarkers,
-    required this.onCenterLocation,
+    this.onCenterLocation,
+    this.onMapTap,
+    this.onMapLongPress,
+    this.interactiveFlags,
     required this.achievementService,
   });
 
@@ -30,6 +38,15 @@ class MapWidget extends StatelessWidget {
           options: MapOptions(
             initialCenter: currentLocation ?? const LatLng(37.7749, -122.4194),
             initialZoom: 15.0,
+            onTap: (tapPosition, point) {
+              onMapTap?.call(point);
+            },
+            onLongPress: (tapPosition, point) {
+              onMapLongPress?.call(point);
+            },
+            interactionOptions: interactiveFlags != null
+                ? InteractionOptions(flags: interactiveFlags!)
+                : const InteractionOptions(),
           ),
           children: [
             TileLayer(
@@ -54,20 +71,23 @@ class MapWidget extends StatelessWidget {
                   ),
                 ],
               ),
-            if (pathPoints.isNotEmpty)
-              PolylineLayer(
-                polylines: [
+            PolylineLayer(
+              polylines: [
+                if (rawPath.isNotEmpty)
+                  Polyline(
+                    points: rawPath,
+                    strokeWidth: 2.0,
+                    color: Colors.grey,
+                  ),
+                if (pathPoints.isNotEmpty)
                   Polyline(
                     points: pathPoints,
                     strokeWidth: 4.0,
                     color: Colors.blue,
                   ),
-                ],
-              ),
-            if (customMarkers.isNotEmpty)
-              MarkerLayer(
-                markers: customMarkers,
-              ),
+              ],
+            ),
+            if (customMarkers.isNotEmpty) MarkerLayer(markers: customMarkers),
           ],
         ),
         // Achievement badge - moved to safe area
@@ -95,23 +115,31 @@ class MapWidget extends StatelessWidget {
                   const SizedBox(width: 4),
                   Text(
                     '${achievementService.achievements.length}',
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ],
               ),
             ),
           ),
-        // Center button on map - moved to safe area
-        Positioned(
-          right: 16,
-          bottom: MediaQuery.of(context).padding.bottom + 16,
-          child: FloatingActionButton(
-            mini: true,
-            onPressed: onCenterLocation,
-            backgroundColor: Colors.blue,
-            child: const Icon(Icons.my_location, color: Colors.white, size: 20),
+        // Center button on map - sits above the bottom panel.
+        if (onCenterLocation != null)
+          Positioned(
+            right: 16,
+            bottom: 16,
+            child: FloatingActionButton(
+              mini: true,
+              onPressed: onCenterLocation,
+              backgroundColor: Colors.blue,
+              child: const Icon(
+                Icons.my_location,
+                color: Colors.white,
+                size: 20,
+              ),
+            ),
           ),
-        ),
       ],
     );
   }

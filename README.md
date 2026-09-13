@@ -6,8 +6,10 @@ A Flutter app with GPS location tracking, achievements system, and Google Sign-I
 - 🔐 Google Sign-In authentication
 - 📍 GPS location tracking with real-time updates
 - 🗺️ Interactive map with route tracking
-- 🏆 Achievement system with multiple badges
+- � Raw GPS points adjusted around mapped buildings
+- �🏆 Achievement system with multiple badges
 - 🎯 Custom map markers with user labels
+- 💾 Save and view completed journeys
 - ⏱️ Time tracking for journeys
 - 📱 Cross-platform (Web, iOS, Android)
 - 🎨 Modern Material Design UI
@@ -19,7 +21,7 @@ A Flutter app with GPS location tracking, achievements system, and Google Sign-I
 - Flutter SDK (latest stable version)
 - Firebase project with Google Sign-In enabled
 - Google OAuth Client ID configured
-- OSRM routing server for pedestrian routes
+- Internet access for OpenStreetMap / Overpass building data
 
 ### Installation
 ```bash
@@ -63,22 +65,30 @@ lib/
 ├── pages/
 │   ├── auth_page.dart             # Authentication UI
 │   ├── home_page.dart            # Post-authentication home screen
-│   └── map_page.dart             # Map and tracking functionality
+│   ├── journey_tracking_page.dart # Map and tracking functionality
+│   ├── journeys_list_page.dart    # Saved journey history
+│   └── journey_detail_page.dart   # Journey detail map and stats
 ├── services/
 │   ├── auth_service.dart         # Authentication logic and Firebase integration
+│   ├── achievement_service.dart  # Achievement system logic (async checks via compute)
+│   ├── building_service.dart     # Overpass building data and point adjustment
 │   ├── location_service.dart     # GPS location tracking
-│   ├── routing_service.dart      # OSRM routing for pedestrian paths
-│   └── achievement_service.dart  # Achievement system logic
+│   ├── routing_service.dart      # Route point passthrough (raw GPS)
+│   └── save_service.dart         # Journey persistence (SQLite / SharedPreferences)
 └── widgets/
-    ├── bottom_panel_widget.dart  # Control panel with achievements
-    └── map_widget.dart           # Map display with markers and routes
+    ├── bottom_panel_widget.dart  # Control panel with achievements and Save/Reset
+    ├── center_location_button.dart # Center-on-current-location button
+    ├── journeys_link.dart         # Link to saved journeys list
+    ├── map_widget.dart           # Map display with markers and routes
+    ├── marker_name_dialog.dart    # Marker label dialog
+    └── permission_plate.dart      # Location permission prompt
 ```
 
 ## Authentication Flow
 1. App launches → Shows AuthPage if user not authenticated
 2. User clicks "Sign in with Google" → Triggers Google OAuth flow
 3. Successful authentication → Redirects to HomePage
-4. User can select map tracking → Opens MapPage
+4. User can select map tracking → Opens JourneyTrackingPage
 5. User can sign out → Returns to AuthPage
 
 ## Main Features
@@ -86,7 +96,7 @@ lib/
 ### Location Tracking
 - Real-time GPS location updates
 - Background location support
-- Pedestrian route calculation using OSRM
+- Raw GPS points adjusted outside mapped buildings (Overpass)
 - Path visualization on map
 - Custom marker placement
 
@@ -114,15 +124,21 @@ lib/
 - StreamBuilder handles authentication state changes reactively
 - Error handling for both Firebase and Google Sign-In exceptions
 - Location tracking with lifecycle safety checks to prevent setState errors
+- Raw GPS points used instead of road routing; `RoutingService` is a passthrough
+- Building polygons are fetched from OpenStreetMap via Overpass API
 - Modular architecture with separated services and widgets
 - Data-driven achievement system with reusable UI components
+- Heavy achievement calculations offloaded to a separate isolate via `compute`
 
 ## Technologies Used
 - **Flutter** - UI framework
 - **Firebase Authentication** - User authentication
 - **Google Sign-In** - OAuth provider
 - **flutter_map** - Map display
+- **latlong2** - Coordinate math and distance
 - **location** - GPS location tracking
-- **OSRM** - Pedestrian routing API
+- **OpenStreetMap / Overpass API** - Building polygons
+- **sqflite** - Mobile local persistence
+- **SharedPreferences** - Web local persistence
 - **Material Design** - UI components
 - **Firebase Core** - Firebase SDK integration
