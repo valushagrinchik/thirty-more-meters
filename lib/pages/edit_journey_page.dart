@@ -2,7 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:thirty_more_meters/services/achievement_service.dart';
+// import 'package:thirty_more_meters/services/achievement_service.dart';
 import 'package:thirty_more_meters/services/save_service.dart';
 import 'package:thirty_more_meters/utils/path_metrics.dart';
 import 'package:thirty_more_meters/utils/path_simplifier.dart';
@@ -191,10 +191,7 @@ class _EditJourneyPageState extends State<EditJourneyPage> {
 
   Future<void> _save() async {
     final distanceMeters = PathMetrics.totalDistance(_pathPoints);
-    final achievements = List<String>.of(widget.achievements);
-    if (!achievements.contains('journey_end')) {
-      achievements.add('journey_end');
-    }
+    const achievements = <String>[];
 
     final bool saved;
     if (widget.journeyId != null) {
@@ -295,7 +292,6 @@ class _EditJourneyPageState extends State<EditJourneyPage> {
                 InteractiveFlag.pinchZoom |
                 InteractiveFlag.doubleTapZoom |
                 InteractiveFlag.scrollWheelZoom,
-            achievementService: AchievementService(),
           ),
           Positioned(
             left: 16,

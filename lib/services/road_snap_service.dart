@@ -1,13 +1,73 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'package:latlong2/latlong.dart';
 import 'package:http/http.dart' as http;
+import 'package:thirty_more_meters/services/log_service.dart';
+
+/// Axis-aligned bounding box for a [RoadSegment].
+class RoadBounds {
+  final double minLat;
+  final double maxLat;
+  final double minLng;
+  final double maxLng;
+
+  const RoadBounds({
+    required this.minLat,
+    required this.maxLat,
+    required this.minLng,
+    required this.maxLng,
+  });
+
+  factory RoadBounds.fromPoints(List<LatLng> points) {
+    var minLat = double.infinity;
+    var maxLat = -double.infinity;
+    var minLng = double.infinity;
+    var maxLng = -double.infinity;
+    for (final p in points) {
+      if (p.latitude < minLat) minLat = p.latitude;
+      if (p.latitude > maxLat) maxLat = p.latitude;
+      if (p.longitude < minLng) minLng = p.longitude;
+      if (p.longitude > maxLng) maxLng = p.longitude;
+    }
+    return RoadBounds(
+      minLat: minLat,
+      maxLat: maxLat,
+      minLng: minLng,
+      maxLng: maxLng,
+    );
+  }
+
+  bool contains(LatLng point) {
+    return point.latitude >= minLat &&
+        point.latitude <= maxLat &&
+        point.longitude >= minLng &&
+        point.longitude <= maxLng;
+  }
+
+  /// Returns `true` when [point] may be within [distanceMeters] of any point
+  /// inside this bounding box.
+  bool isNear(LatLng point, double distanceMeters) {
+    if (contains(point)) return true;
+    const metersPerDegreeLat = 111320.0;
+    final latMargin = distanceMeters / metersPerDegreeLat;
+    final lngMargin =
+        distanceMeters /
+        (metersPerDegreeLat * math.cos(point.latitude * math.pi / 180));
+    return point.latitude >= minLat - latMargin &&
+        point.latitude <= maxLat + latMargin &&
+        point.longitude >= minLng - lngMargin &&
+        point.longitude <= maxLng + lngMargin;
+  }
+}
 
 /// A pedestrian/road segment fetched from OpenStreetMap.
 class RoadSegment {
   final List<LatLng> points;
   final String? type;
+  final RoadBounds bounds;
 
-  const RoadSegment({required this.points, this.type});
+  RoadSegment({required this.points, this.type})
+    : bounds = RoadBounds.fromPoints(points);
 }
 
 /// Snaps GPS points to nearby pedestrian ways (footways, sidewalks, paths, etc.)
@@ -28,6 +88,10 @@ class RoadSnapService {
     final query =
         '[out:json]; way["highway"~"^(footway|path|pedestrian|sidewalk|track|steps|cycleway)\$"](around:$radiusMeters,${center.latitude},${center.longitude}); out geom;';
 
+    LogService.log(
+      'RoadSnapService.fetchNearbyWays center=(${center.latitude}, ${center.longitude}) radius=$radiusMeters',
+    );
+
     try {
       final response = await http.post(
         Uri.parse(_overpassUrl),
@@ -35,7 +99,12 @@ class RoadSnapService {
         headers: {'User-Agent': 'ThirtyMoreMeters/1.0 (Flutter app)'},
       );
 
-      if (response.statusCode != 200) return [];
+      if (response.statusCode != 200) {
+        LogService.log(
+          'RoadSnapService.fetchNearbyWays HTTP ${response.statusCode}',
+        );
+        return [];
+      }
 
       final data = jsonDecode(response.body) as Map<String, dynamic>;
       final elements = data['elements'] as List<dynamic>? ?? [];
@@ -61,8 +130,12 @@ class RoadSnapService {
         );
       }
 
+      LogService.log(
+        'RoadSnapService.fetchNearbyWays got ${roads.length} roads',
+      );
       return roads;
     } catch (e) {
+      LogService.log('RoadSnapService.fetchNearbyWays error: $e');
       return [];
     }
   }
@@ -79,11 +152,15 @@ class RoadSnapService {
     double bestDist = thresholdMeters;
 
     for (final road in roads) {
+      // Skip roads whose bounding box is already farther than the current
+      // best snap distance — none of their points can win.
+      if (!road.bounds.isNear(point, bestDist)) continue;
+
       for (int i = 0; i < road.points.length - 1; i++) {
         final a = road.points[i];
         final b = road.points[i + 1];
         final candidate = _closestPointOnSegment(point, a, b);
-        final dist = const Distance().distance(point, candidate);
+        final dist = _distanceMeters(point, candidate);
         if (dist < bestDist) {
           bestDist = dist;
           bestPoint = candidate;
@@ -92,6 +169,15 @@ class RoadSnapService {
     }
 
     return bestPoint;
+  }
+
+  static double _distanceMeters(LatLng a, LatLng b) {
+    const metersPerDegreeLat = 111320.0;
+    final midLat = (a.latitude + b.latitude) / 2 * math.pi / 180;
+    final dLat = (b.latitude - a.latitude) * metersPerDegreeLat;
+    final dLng =
+        (b.longitude - a.longitude) * metersPerDegreeLat * math.cos(midLat);
+    return math.sqrt(dLat * dLat + dLng * dLng);
   }
 
   static LatLng _closestPointOnSegment(LatLng p, LatLng a, LatLng b) {

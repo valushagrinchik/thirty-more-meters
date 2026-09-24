@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:thirty_more_meters/services/achievement_service.dart';
+import 'package:thirty_more_meters/services/building_service.dart';
 
 class MapWidget extends StatelessWidget {
   final MapController mapController;
@@ -9,11 +9,11 @@ class MapWidget extends StatelessWidget {
   final List<LatLng> pathPoints;
   final List<LatLng> rawPath;
   final List<Marker> customMarkers;
+  final List<BuildingPolygon> buildings;
   final VoidCallback? onCenterLocation;
   final void Function(LatLng point)? onMapTap;
   final void Function(LatLng point)? onMapLongPress;
   final int? interactiveFlags;
-  final AchievementService achievementService;
 
   const MapWidget({
     super.key,
@@ -22,11 +22,11 @@ class MapWidget extends StatelessWidget {
     required this.pathPoints,
     this.rawPath = const [],
     required this.customMarkers,
+    this.buildings = const [],
     this.onCenterLocation,
     this.onMapTap,
     this.onMapLongPress,
     this.interactiveFlags,
-    required this.achievementService,
   });
 
   @override
@@ -56,6 +56,18 @@ class MapWidget extends StatelessWidget {
                 'User-Agent': 'ThirtyMoreMeters/1.0 (Flutter Map App)',
               },
             ),
+            if (buildings.isNotEmpty)
+              PolygonLayer(
+                polygonCulling: true,
+                polygons: buildings.map((b) {
+                  return Polygon(
+                    points: b.points,
+                    color: Colors.orange.withAlpha(0x22),
+                    borderColor: Colors.orange,
+                    borderStrokeWidth: 1.0,
+                  );
+                }).toList(),
+              ),
             if (currentLocation != null)
               MarkerLayer(
                 markers: [
@@ -91,39 +103,39 @@ class MapWidget extends StatelessWidget {
           ],
         ),
         // Achievement badge - moved to safe area
-        if (achievementService.achievements.isNotEmpty)
-          Positioned(
-            right: 16,
-            top: MediaQuery.of(context).padding.top + 16,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: Colors.amber,
-                borderRadius: BorderRadius.circular(20),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.amber.withOpacity(0.5),
-                    spreadRadius: 2,
-                    blurRadius: 8,
-                  ),
-                ],
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.emoji_events, color: Colors.white, size: 20),
-                  const SizedBox(width: 4),
-                  Text(
-                    '${achievementService.achievements.length}',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+        // if (achievementService?.achievements.isNotEmpty ?? false)
+        //   Positioned(
+        //     right: 16,
+        //     top: MediaQuery.of(context).padding.top + 16,
+        //     child: Container(
+        //       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        //       decoration: BoxDecoration(
+        //         color: Colors.amber,
+        //         borderRadius: BorderRadius.circular(20),
+        //         boxShadow: [
+        //           BoxShadow(
+        //             color: Colors.amber.withOpacity(0.5),
+        //             spreadRadius: 2,
+        //             blurRadius: 8,
+        //           ),
+        //         ],
+        //       ),
+        //       child: Row(
+        //         mainAxisSize: MainAxisSize.min,
+        //         children: [
+        //           const Icon(Icons.emoji_events, color: Colors.white, size: 20),
+        //           const SizedBox(width: 4),
+        //           Text(
+        //             '${achievementService?.achievements.length}',
+        //             style: const TextStyle(
+        //               color: Colors.white,
+        //               fontWeight: FontWeight.bold,
+        //             ),
+        //           ),
+        //         ],
+        //       ),
+        //     ),
+        //   ),
         // Center button on map - sits above the bottom panel.
         if (onCenterLocation != null)
           Positioned(

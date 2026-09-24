@@ -4,15 +4,17 @@ import 'package:thirty_more_meters/services/building_service.dart';
 
 void main() {
   group('BuildingService', () {
+    final squarePoints = [
+      LatLng(0, 0),
+      LatLng(2, 0),
+      LatLng(2, 2),
+      LatLng(0, 2),
+      LatLng(0, 0),
+    ];
     final square = BuildingPolygon(
-      points: [
-        LatLng(0, 0),
-        LatLng(2, 0),
-        LatLng(2, 2),
-        LatLng(0, 2),
-        LatLng(0, 0),
-      ],
+      points: squarePoints,
       centroid: LatLng(1, 1),
+      bounds: BuildingBounds.fromPoints(squarePoints),
     );
 
     group('isPointInsideAnyBuilding', () {
@@ -63,9 +65,11 @@ void main() {
       });
 
       test('keeps point unchanged when list contains only empty polygon', () {
+        const emptyPoints = [LatLng(0, 0), LatLng(0, 0)];
         final emptyPolygon = BuildingPolygon(
-          points: [LatLng(0, 0), LatLng(0, 0)],
+          points: emptyPoints,
           centroid: LatLng(0, 0),
+          bounds: BuildingBounds.fromPoints(emptyPoints),
         );
         final point = LatLng(1, 1);
         final adjusted = BuildingService.adjustPoint(point, [emptyPolygon]);
@@ -74,14 +78,16 @@ void main() {
     });
 
     group('edge cases for isPointInsideAnyBuilding', () {
+      final trianglePoints = [
+        LatLng(0, 0),
+        LatLng(4, 0),
+        LatLng(2, 4),
+        LatLng(0, 0),
+      ];
       final triangle = BuildingPolygon(
-        points: [
-          LatLng(0, 0),
-          LatLng(4, 0),
-          LatLng(2, 4),
-          LatLng(0, 0),
-        ],
+        points: trianglePoints,
         centroid: LatLng(2, 1.33),
+        bounds: BuildingBounds.fromPoints(trianglePoints),
       );
 
       test('detects point inside triangle', () {

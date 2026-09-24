@@ -55,7 +55,7 @@ class BottomPanelWidget extends StatelessWidget {
     required this.onReset,
     required this.canSave,
     required this.userName,
-    required this.achievements,
+    this.achievements = const <String>[],
     this.snapToRoads = false,
     this.onSnapToRoadsChanged,
   });
@@ -147,7 +147,7 @@ class BottomPanelWidget extends StatelessWidget {
                         contentPadding: EdgeInsets.zero,
                       ),
                     const SizedBox(height: _BottomPanelConstants.rowSpacing),
-                    _buildAchievementItems(),
+                    // _buildAchievementItems(),
                   ],
                 ),
               ),
@@ -166,7 +166,7 @@ class BottomPanelWidget extends StatelessWidget {
         buttons.add(
           _ControlButton(
             onPressed: onSave,
-            label: 'Save',
+            label: 'Edit/Save',
             icon: Icons.save,
             color: Colors.blue,
           ),
@@ -243,6 +243,7 @@ class BottomPanelWidget extends StatelessWidget {
     }
   }
 
+  // ignore: unused_element
   Widget _buildAchievementItems() {
     return Container(
       margin: const EdgeInsets.only(top: 4),

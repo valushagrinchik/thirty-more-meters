@@ -5,9 +5,11 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:thirty_more_meters/pages/auth_page.dart';
 import 'package:thirty_more_meters/pages/journey_tracking_page.dart';
 import 'package:thirty_more_meters/services/auth_service.dart';
+import 'package:thirty_more_meters/services/log_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await LogService.init();
 
   try {
     if (kIsWeb) {
@@ -25,9 +27,9 @@ Future<void> main() async {
       await Firebase.initializeApp();
     }
   } catch (e) {
-    print('Firebase initialization error: $e');
+    LogService.log('Firebase initialization error: $e');
   }
-  
+
   runApp(const MainApp());
 }
 

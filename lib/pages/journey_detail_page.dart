@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:thirty_more_meters/models/achievement_model.dart';
-import 'package:thirty_more_meters/services/achievement_service.dart';
+// import 'package:thirty_more_meters/models/achievement_model.dart';
+// import 'package:thirty_more_meters/services/achievement_service.dart';
 import 'package:thirty_more_meters/utils/path_metrics.dart';
 import 'package:thirty_more_meters/widgets/map_widget.dart';
 
@@ -72,17 +72,17 @@ class _JourneyDetailPageState extends State<JourneyDetailPage> {
     }).toList();
   }
 
-  List<String> _decodeAchievements() {
-    final achievements = widget.journey['achievements'] as List<dynamic>? ?? [];
-    return achievements.cast<String>();
-  }
+  // List<String> _decodeAchievements() {
+  //   final achievements = widget.journey['achievements'] as List<dynamic>? ?? [];
+  //   return achievements.cast<String>();
+  // }
 
   @override
   Widget build(BuildContext context) {
     final pathPoints = _decodePath();
     final rawPath = _decodeRawPath();
     final markers = _decodeMarkers();
-    final achievements = _decodeAchievements();
+    // final achievements = _decodeAchievements();
     final duration = Duration(
       seconds: widget.journey['durationSeconds'] as int? ?? 0,
     );
@@ -105,7 +105,6 @@ class _JourneyDetailPageState extends State<JourneyDetailPage> {
               pathPoints: pathPoints,
               rawPath: rawPath,
               customMarkers: markers,
-              achievementService: AchievementService(),
             ),
           ),
           Expanded(
@@ -138,44 +137,44 @@ class _JourneyDetailPageState extends State<JourneyDetailPage> {
                     icon: Icons.straighten,
                     text: _formatDistance(distanceMeters),
                   ),
-                  const SizedBox(height: 12),
-                  Text(
-                    'Achievements',
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  if (achievements.isEmpty)
-                    const Text('No achievements earned'),
-                  if (achievements.isNotEmpty)
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 4,
-                      children: achievements.map((id) {
-                        final achievement = AchievementModel.getById(id);
-                        final title = achievement?.title ?? id;
-                        return Chip(
-                          avatar: Icon(
-                            achievement?.icon ?? Icons.emoji_events,
-                            color: achievement?.color ?? Colors.amber,
-                            size: 18,
-                          ),
-                          label: Text(
-                            title,
-                            style: const TextStyle(fontSize: 12),
-                          ),
-                          backgroundColor: (achievement?.color ?? Colors.amber)
-                              .withOpacity(0.1),
-                          side: BorderSide(
-                            color: achievement?.color ?? Colors.amber,
-                          ),
-                          padding: EdgeInsets.zero,
-                          materialTapTargetSize:
-                              MaterialTapTargetSize.shrinkWrap,
-                        );
-                      }).toList(),
-                    ),
+                  // const SizedBox(height: 12),
+                  // Text(
+                  //   'Achievements',
+                  //   style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  //     fontWeight: FontWeight.bold,
+                  //   ),
+                  // ),
+                  // const SizedBox(height: 4),
+                  // if (achievements.isEmpty)
+                  //   const Text('No achievements earned'),
+                  // if (achievements.isNotEmpty)
+                  //   Wrap(
+                  //     spacing: 8,
+                  //     runSpacing: 4,
+                  //     children: achievements.map((id) {
+                  //       final achievement = AchievementModel.getById(id);
+                  //       final title = achievement?.title ?? id;
+                  //       return Chip(
+                  //         avatar: Icon(
+                  //           achievement?.icon ?? Icons.emoji_events,
+                  //           color: achievement?.color ?? Colors.amber,
+                  //           size: 18,
+                  //         ),
+                  //         label: Text(
+                  //           title,
+                  //           style: const TextStyle(fontSize: 12),
+                  //         ),
+                  //         backgroundColor: (achievement?.color ?? Colors.amber)
+                  //             .withOpacity(0.1),
+                  //         side: BorderSide(
+                  //           color: achievement?.color ?? Colors.amber,
+                  //         ),
+                  //         padding: EdgeInsets.zero,
+                  //         materialTapTargetSize:
+                  //             MaterialTapTargetSize.shrinkWrap,
+                  //       );
+                  //     }).toList(),
+                  //   ),
                 ],
               ),
             ),

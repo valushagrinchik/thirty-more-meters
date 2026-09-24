@@ -54,8 +54,8 @@ class _JourneysListPageState extends State<JourneysListPage> {
               );
               final points =
                   (journey['pathPoints'] as List<dynamic>? ?? []).length;
-              final achievements =
-                  (journey['achievements'] as List<dynamic>? ?? []).length;
+              // final achievements =
+              //     (journey['achievements'] as List<dynamic>? ?? []).length;
               final id = journey['id'];
 
               return Card(
@@ -64,7 +64,7 @@ class _JourneysListPageState extends State<JourneysListPage> {
                   leading: const Icon(Icons.map, color: Colors.blue),
                   title: Text(dateTime),
                   subtitle: Text(
-                    '${_formatDuration(duration)} · $points points · $achievements achievements',
+                    '${_formatDuration(duration)} · $points points',
                   ),
                   trailing: id != null
                       ? PopupMenuButton<String>(
