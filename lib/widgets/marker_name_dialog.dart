@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:thirty_more_meters/l10n/app_strings.dart';
 
 void showMarkerNameDialog(
   BuildContext context, {
@@ -29,22 +30,19 @@ void showMarkerNameDialog(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text(
-              'Add Marker',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            Text(
+              S.tr('addMarker'),
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 12),
-            const Text(
-              'You\'ve been stationary for 30+ seconds. Would you like to add a marker here?',
-              textAlign: TextAlign.center,
-            ),
+            Text(S.tr('markerPrompt'), textAlign: TextAlign.center),
             const SizedBox(height: 12),
             TextField(
               controller: controller,
-              decoration: const InputDecoration(
-                labelText: 'Marker label',
-                hintText: 'e.g., Rest stop, Interesting place',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: S.tr('markerLabel'),
+                hintText: S.tr('markerHint'),
+                border: const OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 16),
@@ -55,7 +53,7 @@ void showMarkerNameDialog(
                   onPressed: () {
                     Navigator.of(context).pop();
                   },
-                  child: const Text('Skip'),
+                  child: Text(S.tr('skip')),
                 ),
                 ElevatedButton(
                   onPressed: () {
@@ -64,7 +62,7 @@ void showMarkerNameDialog(
                     }
                     Navigator.of(context).pop();
                   },
-                  child: const Text('Add Marker'),
+                  child: Text(S.tr('addMarker')),
                 ),
               ],
             ),

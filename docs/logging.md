@@ -15,13 +15,16 @@
 
 ## Что логируется
 
-- `BuildingService.fetchBuildings` / `RoadSnapService.fetchNearbyWays` — запросы к Overpass и результат.
-- `OsmCacheService` — `save`/`load`, hit/miss, размер и радиус кеша.
-- `JourneyTrackingPage` — `startTracking`/`stopTracking`/`simulateTracking`, `preload`, `coverage hit`, `cache hit`, `network fetch`.
-- `BuildingService.adjustPoint` — когда точка оказалась внутри здания.
+Только необработанные ошибки/краши:
+
+- `FlutterError` — ошибки Flutter-фреймворка.
+- `PlatformDispatcher error` — асинхронные/глобальные ошибки, не пойманные FlutterError.
+
+Операционные логи (fetch/cache/start/stop) отключены — файл пустой, пока не случится исключение.
 
 ## Если приложение падает
 
 - Лог в файле сохраняется между запусками.
-- После падения открой приложение снова и посмотри **Logs** — там будут последние действия до краша.
+- После падения открой приложение снова и посмотри **Logs** — там будет стектрейс.
+- Если в логе пусто и приложение закрылось, значит процесс убила ОС (память/батарея), а не Flutter-ошибка.
 - Лог-файл ограничен ~500 КБ, старые строки обрезаются.

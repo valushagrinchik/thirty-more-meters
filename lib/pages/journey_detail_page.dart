@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:thirty_more_meters/l10n/app_strings.dart';
 // import 'package:thirty_more_meters/models/achievement_model.dart';
-// import 'package:thirty_more_meters/services/achievement_service.dart';
+// import 'package:thirty_more_meters/services/achievements/achievement_service.dart';
 import 'package:thirty_more_meters/utils/path_metrics.dart';
 import 'package:thirty_more_meters/widgets/map_widget.dart';
 
@@ -23,10 +24,8 @@ class _JourneyDetailPageState extends State<JourneyDetailPage> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final path = _decodePath();
-      final rawPath = _decodeRawPath();
-      final points = [...path, ...rawPath];
-      if (points.isNotEmpty) {
-        final bounds = LatLngBounds.fromPoints(points);
+      if (path.isNotEmpty) {
+        final bounds = LatLngBounds.fromPoints(path);
         _mapController.fitCamera(
           CameraFit.bounds(bounds: bounds, padding: const EdgeInsets.all(40)),
         );
@@ -36,14 +35,6 @@ class _JourneyDetailPageState extends State<JourneyDetailPage> {
 
   List<LatLng> _decodePath() {
     final points = widget.journey['pathPoints'] as List<dynamic>? ?? [];
-    return points.map((p) {
-      final point = p as Map<String, dynamic>;
-      return LatLng(point['lat'] as double, point['lng'] as double);
-    }).toList();
-  }
-
-  List<LatLng> _decodeRawPath() {
-    final points = widget.journey['rawPath'] as List<dynamic>? ?? [];
     return points.map((p) {
       final point = p as Map<String, dynamic>;
       return LatLng(point['lat'] as double, point['lng'] as double);
@@ -80,7 +71,6 @@ class _JourneyDetailPageState extends State<JourneyDetailPage> {
   @override
   Widget build(BuildContext context) {
     final pathPoints = _decodePath();
-    final rawPath = _decodeRawPath();
     final markers = _decodeMarkers();
     // final achievements = _decodeAchievements();
     final duration = Duration(
@@ -92,91 +82,56 @@ class _JourneyDetailPageState extends State<JourneyDetailPage> {
         : PathMetrics.totalDistance(pathPoints);
     final timestamp = widget.journey['timestamp'] as String? ?? '';
     final dateTime = _formatDateTime(timestamp);
+    final period = _buildPeriod(timestamp);
+    final speedKmh = duration.inSeconds > 0
+        ? (distanceMeters / duration.inSeconds) * 3.6
+        : 0.0;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Journey')),
-      body: Column(
+      appBar: AppBar(
+        centerTitle: false,
+        toolbarHeight: 64,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(period, style: Theme.of(context).textTheme.titleLarge),
+            Text(dateTime, style: Theme.of(context).textTheme.titleSmall),
+          ],
+        ),
+      ),
+      body: Stack(
         children: [
-          Expanded(
-            flex: 3,
+          Positioned.fill(
             child: MapWidget(
               mapController: _mapController,
-              currentLocation: pathPoints.isNotEmpty ? pathPoints.first : null,
+              currentLocation: null,
               pathPoints: pathPoints,
-              rawPath: rawPath,
               customMarkers: markers,
             ),
           ),
-          Expanded(
-            flex: 2,
-            child: Container(
-              width: double.infinity,
-              color: Colors.white,
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    dateTime,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  _InfoRow(
-                    icon: Icons.timer,
-                    text: 'Duration: ${_formatDuration(duration)}',
-                  ),
-                  const SizedBox(height: 8),
-                  _InfoRow(
-                    icon: Icons.location_on,
-                    text: '${pathPoints.length} route points',
-                  ),
-                  const SizedBox(height: 8),
-                  _InfoRow(
-                    icon: Icons.straighten,
-                    text: _formatDistance(distanceMeters),
-                  ),
-                  // const SizedBox(height: 12),
-                  // Text(
-                  //   'Achievements',
-                  //   style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  //     fontWeight: FontWeight.bold,
-                  //   ),
-                  // ),
-                  // const SizedBox(height: 4),
-                  // if (achievements.isEmpty)
-                  //   const Text('No achievements earned'),
-                  // if (achievements.isNotEmpty)
-                  //   Wrap(
-                  //     spacing: 8,
-                  //     runSpacing: 4,
-                  //     children: achievements.map((id) {
-                  //       final achievement = AchievementModel.getById(id);
-                  //       final title = achievement?.title ?? id;
-                  //       return Chip(
-                  //         avatar: Icon(
-                  //           achievement?.icon ?? Icons.emoji_events,
-                  //           color: achievement?.color ?? Colors.amber,
-                  //           size: 18,
-                  //         ),
-                  //         label: Text(
-                  //           title,
-                  //           style: const TextStyle(fontSize: 12),
-                  //         ),
-                  //         backgroundColor: (achievement?.color ?? Colors.amber)
-                  //             .withOpacity(0.1),
-                  //         side: BorderSide(
-                  //           color: achievement?.color ?? Colors.amber,
-                  //         ),
-                  //         padding: EdgeInsets.zero,
-                  //         materialTapTargetSize:
-                  //             MaterialTapTargetSize.shrinkWrap,
-                  //       );
-                  //     }).toList(),
-                  //   ),
-                ],
-              ),
+          Positioned(
+            bottom: MediaQuery.of(context).padding.bottom + 16,
+            left: 8,
+            right: 8,
+            child: Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _buildInfoPill(context, Icons.timer, _formatDuration(duration)),
+                _buildInfoPill(
+                  context,
+                  Icons.location_on,
+                  '${pathPoints.length} ${S.tr('pts')}',
+                ),
+                _buildInfoPill(
+                  context,
+                  Icons.straighten,
+                  _formatDistance(distanceMeters),
+                ),
+                _buildInfoPill(context, Icons.speed, _formatSpeed(speedKmh)),
+              ],
             ),
           ),
         ],
@@ -184,8 +139,26 @@ class _JourneyDetailPageState extends State<JourneyDetailPage> {
     );
   }
 
+  Widget _buildInfoPill(BuildContext context, IconData icon, String text) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface.withAlpha(0xE6),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 16, color: Theme.of(context).colorScheme.primary),
+          const SizedBox(width: 4),
+          Text(text, style: const TextStyle(fontSize: 12)),
+        ],
+      ),
+    );
+  }
+
   String _formatDateTime(String iso) {
-    if (iso.isEmpty) return 'Unknown date';
+    if (iso.isEmpty) return S.tr('unknownDate');
     final dt = DateTime.parse(iso).toLocal();
     final day = dt.day.toString().padLeft(2, '0');
     final month = dt.month.toString().padLeft(2, '0');
@@ -193,6 +166,15 @@ class _JourneyDetailPageState extends State<JourneyDetailPage> {
     final hour = dt.hour.toString().padLeft(2, '0');
     final minute = dt.minute.toString().padLeft(2, '0');
     return '$day.$month.$year $hour:$minute';
+  }
+
+  String _buildPeriod(String iso) {
+    if (iso.isEmpty) return S.tr('journey');
+    final hour = DateTime.parse(iso).toLocal().hour;
+    if (hour >= 5 && hour < 12) return S.tr('morningJourney');
+    if (hour >= 12 && hour < 17) return S.tr('daylightJourney');
+    if (hour >= 17 && hour < 22) return S.tr('eveningJourney');
+    return S.tr('nightJourney');
   }
 
   String _formatDuration(Duration duration) {
@@ -206,27 +188,10 @@ class _JourneyDetailPageState extends State<JourneyDetailPage> {
   }
 
   String _formatDistance(double meters) {
-    if (meters >= 1000) {
-      return 'Distance: ${(meters / 1000).toStringAsFixed(2)} km';
-    }
-    return 'Distance: ${meters.toStringAsFixed(0)} m';
+    return '${S.tr('distance')}: ${S.formatDistance(meters)}';
   }
-}
 
-class _InfoRow extends StatelessWidget {
-  final IconData icon;
-  final String text;
-
-  const _InfoRow({required this.icon, required this.text});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Icon(icon, size: 18, color: Colors.grey),
-        const SizedBox(width: 8),
-        Text(text, style: const TextStyle(fontSize: 14)),
-      ],
-    );
+  String _formatSpeed(double kmh) {
+    return '${S.tr('speed')}: ${kmh.toStringAsFixed(1)} km/h';
   }
 }

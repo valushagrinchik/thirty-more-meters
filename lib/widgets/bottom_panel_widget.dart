@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:thirty_more_meters/l10n/app_strings.dart';
 import 'package:thirty_more_meters/models/achievement_model.dart';
 
 class _BottomPanelConstants {
@@ -130,7 +131,7 @@ class BottomPanelWidget extends StatelessWidget {
                     const SizedBox(height: _BottomPanelConstants.buttonSpacing),
                     Center(
                       child: Text(
-                        'Welcome, $userName!',
+                        S.tr('welcomeUser', {'name': userName}),
                         style: Theme.of(context).textTheme.titleMedium
                             ?.copyWith(fontWeight: FontWeight.bold),
                         textAlign: TextAlign.center,
@@ -138,8 +139,8 @@ class BottomPanelWidget extends StatelessWidget {
                     ),
                     if (onSnapToRoadsChanged != null)
                       SwitchListTile(
-                        title: const Text('Snap to roads'),
-                        subtitle: const Text('Keep path on pedestrian ways'),
+                        title: Text(S.tr('snapToRoads')),
+                        subtitle: Text(S.tr('snapToRoadsSub')),
                         value: snapToRoads,
                         onChanged: onSnapToRoadsChanged,
                         activeThumbColor: Colors.white,
@@ -166,7 +167,7 @@ class BottomPanelWidget extends StatelessWidget {
         buttons.add(
           _ControlButton(
             onPressed: onSave,
-            label: 'Edit/Save',
+            label: S.tr('editSave'),
             icon: Icons.save,
             color: Colors.blue,
           ),
@@ -175,7 +176,7 @@ class BottomPanelWidget extends StatelessWidget {
         buttons.add(
           _ControlButton(
             onPressed: onReset,
-            label: 'Reset',
+            label: S.tr('reset'),
             icon: Icons.delete,
             color: _BottomPanelConstants.trackingColor,
           ),
@@ -184,7 +185,7 @@ class BottomPanelWidget extends StatelessWidget {
         buttons.add(
           _ControlButton(
             onPressed: onStart,
-            label: 'Start',
+            label: S.tr('start'),
             icon: Icons.play_arrow,
             color: _BottomPanelConstants.stoppedColor,
           ),
@@ -194,7 +195,7 @@ class BottomPanelWidget extends StatelessWidget {
       buttons.add(
         _ControlButton(
           onPressed: onPause,
-          label: 'Pause',
+          label: S.tr('pause'),
           icon: Icons.pause,
           color: _BottomPanelConstants.pausedColor,
         ),
@@ -203,7 +204,7 @@ class BottomPanelWidget extends StatelessWidget {
       buttons.add(
         _ControlButton(
           onPressed: onStop,
-          label: 'Stop',
+          label: S.tr('stop'),
           icon: Icons.stop,
           color: _BottomPanelConstants.trackingColor,
         ),
@@ -212,7 +213,7 @@ class BottomPanelWidget extends StatelessWidget {
       buttons.add(
         _ControlButton(
           onPressed: onContinue,
-          label: 'Continue',
+          label: S.tr('continueBtn'),
           icon: Icons.play_arrow,
           color: _BottomPanelConstants.stoppedColor,
         ),
@@ -221,7 +222,7 @@ class BottomPanelWidget extends StatelessWidget {
       buttons.add(
         _ControlButton(
           onPressed: onStop,
-          label: 'Stop',
+          label: S.tr('stop'),
           icon: Icons.stop,
           color: _BottomPanelConstants.trackingColor,
         ),
@@ -260,8 +261,8 @@ class BottomPanelWidget extends StatelessWidget {
             children: [
               const Icon(Icons.emoji_events, color: Colors.amber, size: 18),
               const SizedBox(width: 10),
-              const Text(
-                'Achievements',
+              Text(
+                S.tr('achievements'),
                 style: TextStyle(fontWeight: FontWeight.bold, fontSize: 10),
               ),
               const SizedBox(width: 10),
@@ -300,7 +301,7 @@ class BottomPanelWidget extends StatelessWidget {
                 borderRadius: BorderRadius.circular(6),
               ),
               child: Text(
-                'No achievements yet',
+                S.tr('noAchievements'),
                 style: TextStyle(
                   color: Colors.amber.shade700,
                   fontStyle: FontStyle.italic,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:thirty_more_meters/services/log_service.dart';
+import 'package:thirty_more_meters/l10n/app_strings.dart';
+import 'package:thirty_more_meters/services/core/log_service.dart';
 
 class LogViewerPage extends StatefulWidget {
   const LogViewerPage({super.key});
@@ -36,7 +37,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(const SnackBar(content: Text('Logs copied to clipboard')));
+    ).showSnackBar(SnackBar(content: Text(S.tr('logsCopied'))));
   }
 
   Future<void> _clear() async {
@@ -45,14 +46,14 @@ class _LogViewerPageState extends State<LogViewerPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(const SnackBar(content: Text('Logs cleared')));
+    ).showSnackBar(SnackBar(content: Text(S.tr('logsCleared'))));
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Logs'),
+        title: Text(S.tr('logs')),
         actions: [
           IconButton(icon: const Icon(Icons.copy), onPressed: _copy),
           IconButton(icon: const Icon(Icons.delete_outline), onPressed: _clear),
@@ -76,7 +77,7 @@ class _LogViewerPageState extends State<LogViewerPage> {
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.all(8.0),
                     child: SelectableText(
-                      _logs.isEmpty ? 'No logs' : _logs,
+                      _logs.isEmpty ? S.tr('noLogs') : _logs,
                       style: const TextStyle(
                         fontFamily: 'monospace',
                         fontSize: 12,

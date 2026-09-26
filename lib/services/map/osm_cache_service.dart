@@ -1,9 +1,8 @@
 import 'dart:convert';
 import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:thirty_more_meters/services/building_service.dart';
-import 'package:thirty_more_meters/services/log_service.dart';
-import 'package:thirty_more_meters/services/road_snap_service.dart';
+import 'package:thirty_more_meters/services/map/building_service.dart';
+import 'package:thirty_more_meters/services/map/road_snap_service.dart';
 
 class _Cache<T> {
   final LatLng center;
@@ -45,18 +44,12 @@ class OsmCacheService {
       'buildings': buildings.map((b) => _buildingToJson(b)).toList(),
     };
     await prefs.setString(_buildingsKey, jsonEncode(data));
-    LogService.log(
-      'OsmCacheService.saveBuildings ${buildings.length} items center=(${center.latitude}, ${center.longitude}) radius=$radiusMeters',
-    );
   }
 
   static Future<List<BuildingPolygon>?> loadBuildings(LatLng location) async {
     final prefs = await SharedPreferences.getInstance();
     final json = prefs.getString(_buildingsKey);
-    if (json == null || json.isEmpty) {
-      LogService.log('OsmCacheService.loadBuildings miss (empty)');
-      return null;
-    }
+    if (json == null || json.isEmpty) return null;
     try {
       final data = jsonDecode(json) as Map<String, dynamic>;
       final center = LatLng(data['lat'] as double, data['lng'] as double);
@@ -75,12 +68,8 @@ class OsmCacheService {
         maxDistanceMeters: radius,
         maxAge: _maxAge,
       );
-      LogService.log(
-        'OsmCacheService.loadBuildings ${valid ? 'hit' : 'invalid'} ${items.length} items radius=$radius',
-      );
       return valid ? cache.items : null;
-    } catch (e) {
-      LogService.log('OsmCacheService.loadBuildings error: $e');
+    } catch (_) {
       return null;
     }
   }
@@ -100,18 +89,12 @@ class OsmCacheService {
       'roads': roads.map((r) => _roadToJson(r)).toList(),
     };
     await prefs.setString(_roadsKey, jsonEncode(data));
-    LogService.log(
-      'OsmCacheService.saveRoads ${roads.length} items center=(${center.latitude}, ${center.longitude}) radius=$radiusMeters',
-    );
   }
 
   static Future<List<RoadSegment>?> loadRoads(LatLng location) async {
     final prefs = await SharedPreferences.getInstance();
     final json = prefs.getString(_roadsKey);
-    if (json == null || json.isEmpty) {
-      LogService.log('OsmCacheService.loadRoads miss (empty)');
-      return null;
-    }
+    if (json == null || json.isEmpty) return null;
     try {
       final data = jsonDecode(json) as Map<String, dynamic>;
       final center = LatLng(data['lat'] as double, data['lng'] as double);
@@ -130,12 +113,8 @@ class OsmCacheService {
         maxDistanceMeters: radius,
         maxAge: _maxAge,
       );
-      LogService.log(
-        'OsmCacheService.loadRoads ${valid ? 'hit' : 'invalid'} ${items.length} items radius=$radius',
-      );
       return valid ? cache.items : null;
-    } catch (e) {
-      LogService.log('OsmCacheService.loadRoads error: $e');
+    } catch (_) {
       return null;
     }
   }

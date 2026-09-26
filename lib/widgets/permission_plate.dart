@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:thirty_more_meters/l10n/app_strings.dart';
 
 class PermissionPlate extends StatelessWidget {
   final VoidCallback onPressed;
@@ -13,16 +14,16 @@ class PermissionPlate extends StatelessWidget {
         children: [
           const Icon(Icons.location_disabled, size: 64, color: Colors.grey),
           const SizedBox(height: 16),
-          const Text(
-            'Location permission required',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          Text(
+            S.tr('locationRequired'),
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 8),
-          const Text('Please grant location permission to use tracking'),
+          Text(S.tr('grantPermissionMsg')),
           const SizedBox(height: 16),
           ElevatedButton(
             onPressed: onPressed,
-            child: const Text('Grant Permission'),
+            child: Text(S.tr('grantPermission')),
           ),
         ],
       ),

@@ -1,32 +1,55 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:thirty_more_meters/services/building_service.dart';
+import 'package:thirty_more_meters/services/map/building_service.dart';
+import 'package:thirty_more_meters/services/map/map_tile_provider.dart';
+
+class PathSegment {
+  final List<LatLng> points;
+  final Color color;
+  final double strokeWidth;
+
+  const PathSegment({
+    required this.points,
+    required this.color,
+    this.strokeWidth = 2.5,
+  });
+}
 
 class MapWidget extends StatelessWidget {
   final MapController mapController;
   final LatLng? currentLocation;
   final List<LatLng> pathPoints;
   final List<LatLng> rawPath;
+  final List<PathSegment> pathSegments;
+  final List<PathSegment> rawSegments;
   final List<Marker> customMarkers;
   final List<BuildingPolygon> buildings;
   final VoidCallback? onCenterLocation;
+  final VoidCallback? onMapReady;
   final void Function(LatLng point)? onMapTap;
   final void Function(LatLng point)? onMapLongPress;
   final int? interactiveFlags;
+  final bool showBaseMap;
+  final CameraFit? initialCameraFit;
 
   const MapWidget({
     super.key,
     required this.mapController,
     required this.currentLocation,
-    required this.pathPoints,
+    this.pathPoints = const [],
     this.rawPath = const [],
+    this.pathSegments = const [],
+    this.rawSegments = const [],
     required this.customMarkers,
     this.buildings = const [],
     this.onCenterLocation,
+    this.onMapReady,
     this.onMapTap,
     this.onMapLongPress,
     this.interactiveFlags,
+    this.showBaseMap = true,
+    this.initialCameraFit,
   });
 
   @override
@@ -38,6 +61,8 @@ class MapWidget extends StatelessWidget {
           options: MapOptions(
             initialCenter: currentLocation ?? const LatLng(37.7749, -122.4194),
             initialZoom: 15.0,
+            initialCameraFit: initialCameraFit,
+            onMapReady: () => onMapReady?.call(),
             onTap: (tapPosition, point) {
               onMapTap?.call(point);
             },
@@ -49,21 +74,25 @@ class MapWidget extends StatelessWidget {
                 : const InteractionOptions(),
           ),
           children: [
-            TileLayer(
-              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-              userAgentPackageName: 'com.example.thirty_more_meters',
-              additionalOptions: {
-                'User-Agent': 'ThirtyMoreMeters/1.0 (Flutter Map App)',
-              },
-            ),
+            if (showBaseMap)
+              TileLayer(
+                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                userAgentPackageName: 'com.example.thirty_more_meters',
+                tileProvider: mapTileProvider,
+                additionalOptions: {
+                  'User-Agent': 'ThirtyMoreMeters/1.0 (Flutter Map App)',
+                },
+              ),
             if (buildings.isNotEmpty)
               PolygonLayer(
                 polygonCulling: true,
                 polygons: buildings.map((b) {
                   return Polygon(
                     points: b.points,
-                    color: Colors.orange.withAlpha(0x22),
-                    borderColor: Colors.orange,
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.secondary.withAlpha(0x22),
+                    borderColor: Theme.of(context).colorScheme.secondary,
                     borderStrokeWidth: 1.0,
                   );
                 }).toList(),
@@ -75,9 +104,9 @@ class MapWidget extends StatelessWidget {
                     point: currentLocation!,
                     width: 40,
                     height: 40,
-                    child: const Icon(
+                    child: Icon(
                       Icons.location_on,
-                      color: Colors.red,
+                      color: Theme.of(context).colorScheme.primary,
                       size: 40,
                     ),
                   ),
@@ -85,17 +114,31 @@ class MapWidget extends StatelessWidget {
               ),
             PolylineLayer(
               polylines: [
+                for (final segment in rawSegments)
+                  if (segment.points.isNotEmpty)
+                    Polyline(
+                      points: segment.points,
+                      strokeWidth: 1.0,
+                      color: segment.color,
+                    ),
+                for (final segment in pathSegments)
+                  if (segment.points.isNotEmpty)
+                    Polyline(
+                      points: segment.points,
+                      strokeWidth: segment.strokeWidth,
+                      color: segment.color,
+                    ),
                 if (rawPath.isNotEmpty)
                   Polyline(
                     points: rawPath,
-                    strokeWidth: 2.0,
-                    color: Colors.grey,
+                    strokeWidth: 1.0,
+                    color: Theme.of(context).colorScheme.secondary,
                   ),
                 if (pathPoints.isNotEmpty)
                   Polyline(
                     points: pathPoints,
-                    strokeWidth: 4.0,
-                    color: Colors.blue,
+                    strokeWidth: 2.0,
+                    color: Theme.of(context).colorScheme.primary,
                   ),
               ],
             ),
@@ -142,6 +185,7 @@ class MapWidget extends StatelessWidget {
             right: 16,
             bottom: 16,
             child: FloatingActionButton(
+              heroTag: null,
               mini: true,
               onPressed: onCenterLocation,
               backgroundColor: Colors.blue,

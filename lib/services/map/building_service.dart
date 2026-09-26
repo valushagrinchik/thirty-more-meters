@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'package:latlong2/latlong.dart';
 import 'package:http/http.dart' as http;
-import 'package:thirty_more_meters/services/log_service.dart';
 
 class BuildingBounds {
   final double minLat;
@@ -71,10 +70,6 @@ class BuildingService {
         '[out:json]; way["building"](around:$radiusMeters,'
         '${center.latitude},${center.longitude}); out geom;';
 
-    LogService.log(
-      'BuildingService.fetchBuildings center=(${center.latitude}, ${center.longitude}) radius=$radiusMeters',
-    );
-
     try {
       final response = await http.post(
         Uri.parse(_overpassUrl),
@@ -82,12 +77,7 @@ class BuildingService {
         headers: {'User-Agent': 'ThirtyMoreMeters/1.0 (Flutter app)'},
       );
 
-      if (response.statusCode != 200) {
-        LogService.log(
-          'BuildingService.fetchBuildings HTTP ${response.statusCode}',
-        );
-        return [];
-      }
+      if (response.statusCode != 200) return [];
 
       final data = jsonDecode(response.body) as Map<String, dynamic>;
       final elements = data['elements'] as List<dynamic>? ?? [];
@@ -118,12 +108,8 @@ class BuildingService {
         );
       }
 
-      LogService.log(
-        'BuildingService.fetchBuildings got ${buildings.length} buildings',
-      );
       return buildings;
     } catch (e) {
-      LogService.log('BuildingService.fetchBuildings error: $e');
       return [];
     }
   }
@@ -160,10 +146,6 @@ class BuildingService {
     }
 
     if (containingBuilding == null) return point;
-
-    LogService.log(
-      'BuildingService.adjustPoint inside building, adjusting (${point.latitude}, ${point.longitude})',
-    );
 
     final nearest = _nearestPointOnPolygon(point, containingBuilding.points);
     // Move from the nearest boundary point outward, in the direction

@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'package:latlong2/latlong.dart';
 import 'package:http/http.dart' as http;
-import 'package:thirty_more_meters/services/log_service.dart';
 
 /// Axis-aligned bounding box for a [RoadSegment].
 class RoadBounds {
@@ -88,10 +87,6 @@ class RoadSnapService {
     final query =
         '[out:json]; way["highway"~"^(footway|path|pedestrian|sidewalk|track|steps|cycleway)\$"](around:$radiusMeters,${center.latitude},${center.longitude}); out geom;';
 
-    LogService.log(
-      'RoadSnapService.fetchNearbyWays center=(${center.latitude}, ${center.longitude}) radius=$radiusMeters',
-    );
-
     try {
       final response = await http.post(
         Uri.parse(_overpassUrl),
@@ -99,12 +94,7 @@ class RoadSnapService {
         headers: {'User-Agent': 'ThirtyMoreMeters/1.0 (Flutter app)'},
       );
 
-      if (response.statusCode != 200) {
-        LogService.log(
-          'RoadSnapService.fetchNearbyWays HTTP ${response.statusCode}',
-        );
-        return [];
-      }
+      if (response.statusCode != 200) return [];
 
       final data = jsonDecode(response.body) as Map<String, dynamic>;
       final elements = data['elements'] as List<dynamic>? ?? [];
@@ -130,12 +120,8 @@ class RoadSnapService {
         );
       }
 
-      LogService.log(
-        'RoadSnapService.fetchNearbyWays got ${roads.length} roads',
-      );
       return roads;
     } catch (e) {
-      LogService.log('RoadSnapService.fetchNearbyWays error: $e');
       return [];
     }
   }

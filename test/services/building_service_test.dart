@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:thirty_more_meters/services/building_service.dart';
+import 'package:thirty_more_meters/services/map/building_service.dart';
 
 void main() {
   group('BuildingService', () {

@@ -2,8 +2,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
-// import 'package:thirty_more_meters/services/achievement_service.dart';
-import 'package:thirty_more_meters/services/save_service.dart';
+// import 'package:thirty_more_meters/services/achievements/achievement_service.dart';
+import 'package:thirty_more_meters/l10n/app_strings.dart';
+import 'package:thirty_more_meters/services/storage/save_service.dart';
 import 'package:thirty_more_meters/utils/path_metrics.dart';
 import 'package:thirty_more_meters/utils/path_simplifier.dart';
 import 'package:thirty_more_meters/widgets/map_widget.dart';
@@ -233,19 +234,19 @@ class _EditJourneyPageState extends State<EditJourneyPage> {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Marker'),
+        title: Text(S.tr('marker')),
         content: Text(marker.label),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
+            child: Text(S.tr('cancel')),
           ),
           TextButton(
             onPressed: () {
               setState(() => _markers.remove(marker));
               Navigator.of(context).pop();
             },
-            child: const Text('Delete'),
+            child: Text(S.tr('delete')),
           ),
         ],
       ),
@@ -256,7 +257,9 @@ class _EditJourneyPageState extends State<EditJourneyPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.journeyId != null ? 'Edit Journey' : 'Save Journey'),
+        title: Text(
+          widget.journeyId != null ? S.tr('editJourney') : S.tr('saveJourney'),
+        ),
         leading: IconButton(
           icon: const Icon(Icons.close),
           onPressed: () => Navigator.pop(context, false),
@@ -269,12 +272,12 @@ class _EditJourneyPageState extends State<EditJourneyPage> {
           IconButton(
             icon: const Icon(Icons.straighten, color: Colors.black87),
             onPressed: _simplify,
-            tooltip: 'Simplify',
+            tooltip: S.tr('simplify'),
           ),
           IconButton(
             icon: const Icon(Icons.save, color: Colors.black87),
             onPressed: _save,
-            tooltip: 'Save',
+            tooltip: S.tr('save'),
           ),
         ],
       ),
@@ -311,7 +314,7 @@ class _EditJourneyPageState extends State<EditJourneyPage> {
                 ],
               ),
               child: Text(
-                'Distance: ${_formatDistance(PathMetrics.totalDistance(_pathPoints))}  ·  Long press the blue line to add a point',
+                '${S.tr('distance')}: ${_formatDistance(PathMetrics.totalDistance(_pathPoints))}  ·  ${S.tr('addPointHint')}',
                 style: const TextStyle(fontSize: 13),
                 textAlign: TextAlign.center,
               ),
@@ -322,10 +325,5 @@ class _EditJourneyPageState extends State<EditJourneyPage> {
     );
   }
 
-  String _formatDistance(double meters) {
-    if (meters >= 1000) {
-      return '${(meters / 1000).toStringAsFixed(2)} km';
-    }
-    return '${meters.toStringAsFixed(0)} m';
-  }
+  String _formatDistance(double meters) => S.formatDistance(meters);
 }

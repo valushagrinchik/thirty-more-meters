@@ -8,13 +8,18 @@ class CenterLocationButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Positioned(
-      top: MediaQuery.of(context).padding.top + 72,
+      bottom: MediaQuery.of(context).padding.bottom + 16,
       right: 16,
       child: FloatingActionButton(
+        heroTag: null,
         mini: true,
         onPressed: onPressed,
-        backgroundColor: Colors.blue,
-        child: const Icon(Icons.my_location, color: Colors.white, size: 20),
+        backgroundColor: Theme.of(context).colorScheme.secondary,
+        child: Icon(
+          Icons.my_location,
+          color: Theme.of(context).colorScheme.onSecondary,
+          size: 20,
+        ),
       ),
     );
   }

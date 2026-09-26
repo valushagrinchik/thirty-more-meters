@@ -3,30 +3,31 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:location/location.dart';
 import 'dart:async';
-import 'package:thirty_more_meters/services/auth_service.dart';
-// import 'package:thirty_more_meters/services/achievement_service.dart';
-import 'package:thirty_more_meters/services/location_service.dart';
-import 'package:thirty_more_meters/services/routing_service.dart';
-import 'package:thirty_more_meters/services/building_service.dart';
-import 'package:thirty_more_meters/services/road_snap_service.dart';
-import 'package:thirty_more_meters/services/save_service.dart';
-import 'package:thirty_more_meters/services/draft_service.dart';
-import 'package:thirty_more_meters/services/home_service.dart';
-import 'package:thirty_more_meters/services/log_service.dart';
-import 'package:thirty_more_meters/services/osm_cache_service.dart';
+// import 'package:thirty_more_meters/services/achievements/achievement_service.dart';
+import 'package:thirty_more_meters/l10n/app_strings.dart';
+import 'package:thirty_more_meters/services/core/log_service.dart';
+import 'package:thirty_more_meters/services/geo/location_service.dart';
+import 'package:thirty_more_meters/services/map/routing_service.dart';
+import 'package:thirty_more_meters/services/map/building_service.dart';
+import 'package:thirty_more_meters/services/map/road_snap_service.dart';
+import 'package:thirty_more_meters/services/storage/save_service.dart';
+import 'package:thirty_more_meters/services/storage/draft_service.dart';
+import 'package:thirty_more_meters/services/geo/home_service.dart';
+import 'package:thirty_more_meters/services/map/osm_cache_service.dart';
+import 'package:thirty_more_meters/services/storage/settings_service.dart';
 import 'package:thirty_more_meters/utils/path_simplifier.dart';
 import 'package:thirty_more_meters/widgets/map_widget.dart';
-import 'package:thirty_more_meters/widgets/bottom_panel_widget.dart';
 import 'package:thirty_more_meters/widgets/center_location_button.dart';
-import 'package:thirty_more_meters/widgets/journeys_link.dart';
-import 'package:thirty_more_meters/widgets/logs_button.dart';
+
 // import 'package:thirty_more_meters/widgets/marker_name_dialog.dart';
 import 'package:thirty_more_meters/widgets/permission_plate.dart';
-import 'package:thirty_more_meters/pages/journeys_list_page.dart';
 import 'package:thirty_more_meters/pages/edit_journey_page.dart';
 
 class JourneyTrackingPage extends StatefulWidget {
-  const JourneyTrackingPage({super.key});
+  final ValueNotifier<int>? startSignal;
+  final VoidCallback? onBack;
+
+  const JourneyTrackingPage({super.key, this.startSignal, this.onBack});
 
   @override
   State<JourneyTrackingPage> createState() => _JourneyTrackingPageState();
@@ -58,6 +59,7 @@ class _JourneyTrackingPageState extends State<JourneyTrackingPage> {
   bool _isPaused = false;
   bool _isPreloading = false;
   HomePoint? _homePoint;
+  final SettingsService _settingsService = SettingsService();
 
   // Radius used to preload buildings and roads at the start of a journey,
   // covering the whole typical walk in one request.
@@ -78,13 +80,27 @@ class _JourneyTrackingPageState extends State<JourneyTrackingPage> {
   final RoutingService _routingService = RoutingService();
   // final AchievementService _achievementService = AchievementService();
 
-  AuthService get _authService => AuthService();
-
   @override
   void initState() {
     super.initState();
+    _snapToRoads = _settingsService.value;
+    _settingsService.addListener(_onSnapToRoadsChanged);
+    widget.startSignal?.addListener(_onStartSignal);
     _loadHomePoint();
     _checkPermission();
+  }
+
+  void _onStartSignal() {
+    if (!mounted || _isTracking || _isPaused) return;
+    _startNewTracking();
+  }
+
+  void _onSnapToRoadsChanged() {
+    if (!mounted) return;
+    setState(() {
+      _snapToRoads = _settingsService.value;
+      if (!_snapToRoads) _roads.clear();
+    });
   }
 
   Future<void> _loadHomePoint() async {
@@ -94,6 +110,8 @@ class _JourneyTrackingPageState extends State<JourneyTrackingPage> {
 
   @override
   void dispose() {
+    _settingsService.removeListener(_onSnapToRoadsChanged);
+    widget.startSignal?.removeListener(_onStartSignal);
     _locationSubscription?.cancel();
     _durationTimer?.cancel();
     _trackingDurationNotifier.dispose();
@@ -110,6 +128,7 @@ class _JourneyTrackingPageState extends State<JourneyTrackingPage> {
     // Get current location when permission is granted
     if (_hasPermission) {
       await _getCurrentLocationAndCenter();
+      unawaited(_preloadStartData(continueRoute: false));
       await _checkForDraft();
     }
   }
@@ -152,22 +171,20 @@ class _JourneyTrackingPageState extends State<JourneyTrackingPage> {
       final action = await showDialog<String>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Home point'),
-          content: const Text(
-            'Home point is already set. What would you like to do?',
-          ),
+          title: Text(S.tr('homePoint')),
+          content: Text(S.tr('homePointExists')),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop('clear'),
-              child: const Text('Clear'),
+              child: Text(S.tr('clear')),
             ),
             TextButton(
               onPressed: () => Navigator.of(context).pop('update'),
-              child: const Text('Update to current'),
+              child: Text(S.tr('updateToCurrent')),
             ),
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Cancel'),
+              child: Text(S.tr('cancel')),
             ),
           ],
         ),
@@ -176,7 +193,7 @@ class _JourneyTrackingPageState extends State<JourneyTrackingPage> {
         await HomeService.clear();
         _homePoint = null;
         if (mounted) setState(() {});
-        _showTopSnackBar('Home point cleared');
+        _showTopSnackBar(S.tr('homePointCleared'));
         return;
       }
       if (action != 'update') return;
@@ -184,18 +201,17 @@ class _JourneyTrackingPageState extends State<JourneyTrackingPage> {
 
     await _getCurrentLocationAndCenter(center: false);
     if (_currentLocation == null) {
-      _showTopSnackBar('Could not get current location');
+      _showTopSnackBar(S.tr('couldNotGetLocation'));
       return;
     }
 
     await HomeService.save(_currentLocation!, radiusMeters: 500.0);
     _homePoint = HomePoint(point: _currentLocation!, radiusMeters: 500.0);
     if (mounted) setState(() {});
-    _showTopSnackBar('Home point set');
+    _showTopSnackBar(S.tr('homePointSet'));
   }
 
   Future<void> _startTracking({bool continueRoute = false}) async {
-    LogService.log('startTracking continueRoute=$continueRoute');
     if (!_hasPermission) {
       await _checkPermission();
       if (!_hasPermission) return;
@@ -369,7 +385,6 @@ class _JourneyTrackingPageState extends State<JourneyTrackingPage> {
   }
 
   Future<void> _stopTracking() async {
-    LogService.log('stopTracking');
     await _saveDraft();
     _durationTimer?.cancel();
     _draftTimer?.cancel();
@@ -385,6 +400,7 @@ class _JourneyTrackingPageState extends State<JourneyTrackingPage> {
   }
 
   Future<void> _startNewTracking() async {
+    unawaited(LogService.clear());
     setState(() {
       _isPaused = false;
       _pathPoints.clear();
@@ -438,8 +454,9 @@ class _JourneyTrackingPageState extends State<JourneyTrackingPage> {
       _previousPaths.clear();
       _roads.clear();
       _customMarkerData.clear();
+      await DraftService.clear();
       setState(() {});
-      _showTopSnackBar('Journey saved');
+      _showTopSnackBar(S.tr('journeySaved'));
     }
   }
 
@@ -472,22 +489,27 @@ class _JourneyTrackingPageState extends State<JourneyTrackingPage> {
     final draft = await DraftService.load();
     if (draft == null || !mounted) return;
 
+    // Ignore drafts that don't have enough data to be meaningful.
+    if (draft.rawPathPoints.length < 2) {
+      await DraftService.clear();
+      return;
+    }
+
     final shouldContinue = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Unsaved Journey'),
+        title: Text(S.tr('unsavedJourney')),
         content: Text(
-          'You have an unfinished journey of '
-          '${draft.duration.inMinutes} min. Continue?',
+          S.tr('unfinishedJourney', {'min': '${draft.duration.inMinutes}'}),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Discard'),
+            child: Text(S.tr('discard')),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Continue'),
+            child: Text(S.tr('continueBtn')),
           ),
         ],
       ),
@@ -514,7 +536,6 @@ class _JourneyTrackingPageState extends State<JourneyTrackingPage> {
   }
 
   Future<void> _simulateTracking() async {
-    LogService.log('simulateTracking');
     if (_isTracking || _currentLocation == null) return;
 
     _locationService.enableBackgroundMode(enable: false);
@@ -553,7 +574,7 @@ class _JourneyTrackingPageState extends State<JourneyTrackingPage> {
       _syntheticCenter = center;
       _buildingCoverage.add((center: center, radiusMeters: 100.0));
       _showTopSnackBar(
-        'No real buildings found, using a synthetic test building',
+        S.tr('syntheticBuilding'),
         duration: const Duration(seconds: 4),
       );
     }
@@ -650,7 +671,6 @@ class _JourneyTrackingPageState extends State<JourneyTrackingPage> {
   }
 
   Future<void> _preloadStartData({bool continueRoute = false}) async {
-    LogService.log('preload start continueRoute=$continueRoute');
     LatLng? preloadCenter;
     if (continueRoute && _pathPoints.isNotEmpty) {
       preloadCenter = _pathPoints.last;
@@ -717,10 +737,7 @@ class _JourneyTrackingPageState extends State<JourneyTrackingPage> {
     // fetched coverage area.
     for (final coverage in _buildingCoverage) {
       final distance = const Distance().distance(coverage.center, location);
-      if (distance <= coverage.radiusMeters) {
-        LogService.log('buildings coverage hit');
-        return;
-      }
+      if (distance <= coverage.radiusMeters) return;
     }
 
     _buildingCoverage.add((center: location, radiusMeters: radiusMeters));
@@ -729,12 +746,10 @@ class _JourneyTrackingPageState extends State<JourneyTrackingPage> {
     final cached = await OsmCacheService.loadBuildings(location);
     if (cached != null && cached.isNotEmpty) {
       _buildings = _mergeBuildings(_buildings, cached);
-      LogService.log('buildings cache hit ${cached.length}');
       if (mounted) setState(() {});
       return;
     }
 
-    LogService.log('buildings network fetch');
     final buildings = await BuildingService.fetchBuildings(
       location,
       radiusMeters: radiusMeters,
@@ -761,10 +776,7 @@ class _JourneyTrackingPageState extends State<JourneyTrackingPage> {
   }) async {
     for (final coverage in _roadCoverage) {
       final distance = const Distance().distance(coverage.center, location);
-      if (distance <= coverage.radiusMeters) {
-        LogService.log('roads coverage hit');
-        return;
-      }
+      if (distance <= coverage.radiusMeters) return;
     }
 
     _roadCoverage.add((center: location, radiusMeters: radiusMeters));
@@ -772,12 +784,10 @@ class _JourneyTrackingPageState extends State<JourneyTrackingPage> {
     final cached = await OsmCacheService.loadRoads(location);
     if (cached != null && cached.isNotEmpty) {
       _roads = _mergeRoads(_roads, cached);
-      LogService.log('roads cache hit ${cached.length}');
       if (mounted) setState(() {});
       return;
     }
 
-    LogService.log('roads network fetch');
     final roads = await RoadSnapService.fetchNearbyWays(
       location,
       radiusMeters: radiusMeters,
@@ -897,6 +907,119 @@ class _JourneyTrackingPageState extends State<JourneyTrackingPage> {
     }).toList();
   }
 
+  Widget _buildMapControls() {
+    final buttons = <Widget>[];
+    final canSave = !_isTracking && !_isPaused && _pathPoints.isNotEmpty;
+    final scheme = Theme.of(context).colorScheme;
+
+    if (!_isTracking && !_isPaused) {
+      if (canSave) {
+        buttons.add(
+          _controlButton(
+            onPressed: _onSavePressed,
+            label: S.tr('save'),
+            icon: Icons.save,
+            color: scheme.primary,
+          ),
+        );
+        buttons.add(
+          _controlButton(
+            onPressed: _onResetPressed,
+            label: S.tr('reset'),
+            icon: Icons.delete,
+            color: scheme.error,
+          ),
+        );
+      } else {
+        buttons.add(
+          _controlButton(
+            onPressed: _startNewTracking,
+            label: S.tr('start'),
+            icon: Icons.play_arrow,
+            color: scheme.primary,
+          ),
+        );
+      }
+    } else if (_isTracking) {
+      buttons.add(
+        _controlButton(
+          onPressed: _pauseTracking,
+          label: S.tr('pause'),
+          icon: Icons.pause,
+          color: scheme.secondary,
+        ),
+      );
+      buttons.add(
+        _controlButton(
+          onPressed: _onStopPressed,
+          label: S.tr('stop'),
+          icon: Icons.stop,
+          color: scheme.error,
+        ),
+      );
+    } else if (_isPaused) {
+      buttons.add(
+        _controlButton(
+          onPressed: _resumeTracking,
+          label: S.tr('continueBtn'),
+          icon: Icons.play_arrow,
+          color: scheme.primary,
+        ),
+      );
+      buttons.add(
+        _controlButton(
+          onPressed: _onStopPressed,
+          label: S.tr('stop'),
+          icon: Icons.stop,
+          color: scheme.error,
+        ),
+      );
+    }
+
+    return Positioned(
+      bottom: MediaQuery.of(context).padding.bottom + 16,
+      left: 8,
+      right: 8,
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: buttons
+                .map(
+                  (button) => Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: button,
+                  ),
+                )
+                .toList(),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _controlButton({
+    required VoidCallback? onPressed,
+    required String label,
+    required IconData icon,
+    required Color color,
+  }) {
+    return ElevatedButton.icon(
+      onPressed: onPressed,
+      icon: Icon(icon, size: 18),
+      label: Text(label, style: const TextStyle(fontSize: 12)),
+      style: ElevatedButton.styleFrom(
+        backgroundColor: color,
+        foregroundColor: Colors.white,
+        minimumSize: const Size(0, 40),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -905,14 +1028,12 @@ class _JourneyTrackingPageState extends State<JourneyTrackingPage> {
           ? PermissionPlate(onPressed: _checkPermission)
           : Stack(
               children: [
-                // Map occupies the top 65% of the screen.
+                // Map fills the body; controls are overlaid on top.
                 Positioned(
                   top: 0,
                   left: 0,
                   right: 0,
-                  bottom:
-                      BottomPanelWidget.panelHeight -
-                      BottomPanelWidget.cornerRadius,
+                  bottom: 0,
                   child: MapWidget(
                     mapController: mapController,
                     currentLocation: _currentLocation,
@@ -922,57 +1043,25 @@ class _JourneyTrackingPageState extends State<JourneyTrackingPage> {
                     buildings: _buildings,
                   ),
                 ),
-                // Bottom panel — positioned inside the widget itself.
-                BottomPanelWidget(
-                  isTracking: _isTracking,
-                  isPaused: _isPaused,
-                  trackingDurationNotifier: _trackingDurationNotifier,
-                  onStart: _startNewTracking,
-                  onPause: _pauseTracking,
-                  onContinue: _resumeTracking,
-                  onStop: _onStopPressed,
-                  onSave: _onSavePressed,
-                  onReset: _onResetPressed,
-                  canSave: !_isTracking && !_isPaused && _pathPoints.isNotEmpty,
-                  userName:
-                      _authService.currentUser?.displayName ??
-                      _authService.currentUser?.email ??
-                      'User',
-                  snapToRoads: _snapToRoads,
-                  onSnapToRoadsChanged: (value) {
-                    setState(() {
-                      _snapToRoads = value;
-                      if (!value) _roads.clear();
-                    });
-                  },
-                ),
-                // Link to saved journeys
-                JourneysLink(
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const JourneysListPage(),
-                      ),
-                    );
-                  },
-                ),
+                // Control buttons overlaid at the bottom of the map.
+                _buildMapControls(),
                 // Center on current location button
                 CenterLocationButton(onPressed: _centerOnCurrentLocation),
-                // Open the on-device log viewer
-                const LogsButton(),
-                if (!_isTracking)
+                if (widget.onBack != null)
                   Positioned(
                     top: MediaQuery.of(context).padding.top + 16,
                     left: 16,
                     child: Material(
                       elevation: 4,
                       borderRadius: BorderRadius.circular(8),
-                      color: Colors.white,
+                      color: Theme.of(context).colorScheme.surface,
                       child: IconButton(
-                        icon: const Icon(Icons.bug_report, color: Colors.blue),
-                        tooltip: 'Simulate route',
-                        onPressed: _simulateTracking,
+                        icon: Icon(
+                          Icons.arrow_back,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                        tooltip: S.tr('backToHome'),
+                        onPressed: widget.onBack,
                       ),
                     ),
                   ),
@@ -983,13 +1072,33 @@ class _JourneyTrackingPageState extends State<JourneyTrackingPage> {
                     child: Material(
                       elevation: 4,
                       borderRadius: BorderRadius.circular(8),
-                      color: Colors.white,
+                      color: Theme.of(context).colorScheme.surface,
+                      child: IconButton(
+                        icon: Icon(
+                          Icons.bug_report,
+                          color: Theme.of(context).colorScheme.secondary,
+                        ),
+                        tooltip: S.tr('simulateRoute'),
+                        onPressed: _simulateTracking,
+                      ),
+                    ),
+                  ),
+                if (!_isTracking)
+                  Positioned(
+                    top: MediaQuery.of(context).padding.top + 16,
+                    left: 128,
+                    child: Material(
+                      elevation: 4,
+                      borderRadius: BorderRadius.circular(8),
+                      color: Theme.of(context).colorScheme.surface,
                       child: IconButton(
                         icon: Icon(
                           _homePoint == null ? Icons.home_outlined : Icons.home,
-                          color: _homePoint == null ? Colors.grey : Colors.blue,
+                          color: _homePoint == null
+                              ? Theme.of(context).colorScheme.outline
+                              : Theme.of(context).colorScheme.secondary,
                         ),
-                        tooltip: 'Set home point',
+                        tooltip: S.tr('setHomePoint'),
                         onPressed: _setHomePoint,
                       ),
                     ),
@@ -998,15 +1107,15 @@ class _JourneyTrackingPageState extends State<JourneyTrackingPage> {
                   Positioned.fill(
                     child: Container(
                       color: Colors.black54,
-                      child: const Center(
+                      child: Center(
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            CircularProgressIndicator(),
-                            SizedBox(height: 12),
+                            const CircularProgressIndicator(),
+                            const SizedBox(height: 12),
                             Text(
-                              'Loading buildings...',
-                              style: TextStyle(
+                              S.tr('loadingBuildings'),
+                              style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 16,
                               ),

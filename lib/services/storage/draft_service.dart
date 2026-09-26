@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:thirty_more_meters/services/save_service.dart';
+import 'package:thirty_more_meters/services/storage/save_service.dart';
 
 class DraftJourney {
   final List<LatLng> pathPoints;

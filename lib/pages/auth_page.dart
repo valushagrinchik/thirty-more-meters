@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:thirty_more_meters/services/auth_service.dart';
+import 'package:thirty_more_meters/l10n/app_strings.dart';
+import 'package:thirty_more_meters/services/auth/auth_service.dart';
 
 class AuthPage extends StatefulWidget {
   const AuthPage({super.key});
@@ -11,7 +12,7 @@ class AuthPage extends StatefulWidget {
 class _AuthPageState extends State<AuthPage> {
   bool _isLoading = false;
   String? _errorMessage;
-  
+
   AuthService get _authService => AuthService();
 
   Future<void> _handleGoogleSignIn() async {
@@ -41,7 +42,10 @@ class _AuthPageState extends State<AuthPage> {
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Colors.blue.shade400, Colors.blue.shade800],
+            colors: [
+              Theme.of(context).colorScheme.primaryContainer,
+              Theme.of(context).colorScheme.primary,
+            ],
           ),
         ),
         child: SafeArea(
@@ -61,7 +65,7 @@ class _AuthPageState extends State<AuthPage> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Welcome',
+                    S.tr('welcome'),
                     style: Theme.of(
                       context,
                     ).textTheme.titleLarge?.copyWith(color: Colors.white70),
@@ -110,7 +114,9 @@ class _AuthPageState extends State<AuthPage> {
                               width: 20,
                             ),
                       label: Text(
-                        _isLoading ? 'Signing in...' : 'Sign in with Google',
+                        _isLoading
+                            ? S.tr('signingIn')
+                            : S.tr('signInWithGoogle'),
                         style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
